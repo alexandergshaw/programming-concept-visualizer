@@ -1,13 +1,11 @@
 import React from 'react';
-import { 
-  ConceptWrapper, 
-  TableOfContents, 
-  Section, 
-  CalloutBox, 
-  CodeSnippet 
-} from 'components/common';
+import ConceptWrapper from '@/components/common/ConceptWrapper';
+import TableOfContents from '@/components/common/TableOfContents';
+import Section from '@/components/common/Section';
+import CalloutBox from '@/components/common/CalloutBox';
+import CodeSnippet from '@/components/common/CodeSnippet';
 
-export default function DatabasetablesConcept() {
+export default function DatabaseTablesConcept() {
   const codeExample = `// A database table schema definition
 const UsersTable = {
   tableName: "users",
@@ -29,23 +27,23 @@ const UsersTable = {
     >
       <TableOfContents>
         <Section title="The Big Idea">
-          <CalloutBox variant="info">
+          <CalloutBox title="Database Table" type="info">
             Think of a database table as a digital spreadsheet. It is the fundamental structure used to store related information in a relational database. Each table acts as a collection of records that share the same attributes.
           </CalloutBox>
           <p style={{ color: 'var(--ink)' }}>
             A database table consists of two main components:
-            <ul>
-              <li><strong>Columns:</strong> Define the categories of data (e.g., "Email" or "Created Date"). Every cell in a column must contain the same data type.</li>
-              <li><strong>Rows:</strong> Represent a single, unique record in the table. Each row contains data for every column defined in the table structure.</li>
-            </ul>
           </p>
+          <ul style={{ color: 'var(--ink)' }}>
+            <li><strong>Columns:</strong> Define the categories of data (e.g., "Email" or "Created Date"). Every cell in a column must contain the same data type.</li>
+            <li><strong>Rows:</strong> Represent a single, unique record in the table. Each row contains data for every column defined in the table structure.</li>
+          </ul>
         </Section>
 
         <Section title="Code Walkthrough">
           <p style={{ color: 'var(--ink)' }}>
             In code, we represent tables by defining a schema (the structure) and then populating it with data entries. Observe how each row maps precisely to the columns defined in the schema.
           </p>
-          <CodeSnippet language="typescript" code={codeExample} />
+          <CodeSnippet lines={codeExample.split('\n').map((code) => ({ code }))} />
         </Section>
 
         <Section title="Common Mistakes">

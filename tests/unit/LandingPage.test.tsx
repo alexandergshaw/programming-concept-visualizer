@@ -47,7 +47,7 @@ describe('LandingPage behavior', () => {
     fireEvent.change(screen.getByLabelText('Search topics and concepts'), {
       target: { value: 'python' },
     });
-    expect(screen.getByText('Python')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Python Programming Language' })).toBeInTheDocument();
     expect(screen.queryByText('Cybersecurity')).not.toBeInTheDocument();
   });
 

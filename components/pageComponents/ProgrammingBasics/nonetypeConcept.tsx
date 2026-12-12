@@ -1,11 +1,9 @@
 import React from 'react';
-import { 
-  ConceptWrapper, 
-  TableOfContents, 
-  Section, 
-  CalloutBox, 
-  CodeSnippet 
-} from 'components/common';
+import ConceptWrapper from '@/components/common/ConceptWrapper';
+import TableOfContents from '@/components/common/TableOfContents';
+import Section from '@/components/common/Section';
+import CalloutBox from '@/components/common/CalloutBox';
+import CodeSnippet from '@/components/common/CodeSnippet';
 
 export default function NoneTypeConcept() {
   const title = "Understanding the None Type";
@@ -29,7 +27,7 @@ print(get_website_display(website_url))
     <ConceptWrapper title={title} description={description}>
       <TableOfContents>
         <Section title="Big Idea">
-          <CalloutBox type="info">
+          <CalloutBox title="The None Value" type="info">
             In programming, <strong>None</strong> is a special object used to signify the absence of a value. 
             When a URL is missing for a user account, we don't use an empty string or a placeholder; 
             we use <strong>None</strong> to explicitly represent that "nothing exists here."
@@ -41,7 +39,7 @@ print(get_website_display(website_url))
             Observe how we check for the existence of data using the <code>is</code> operator. 
             Because <code>None</code> is a singleton, it is best practice to compare it using identity.
           </p>
-          <CodeSnippet language="python" code={codeExample} />
+          <CodeSnippet language="python" lines={codeExample.split('\n').map((code) => ({ code }))} />
         </Section>
 
         <Section title="Common Mistakes">

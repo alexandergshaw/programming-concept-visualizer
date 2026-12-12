@@ -31,22 +31,26 @@ import TurtleMovingConcept from './TurtleMovingConcept';
 import TurtlePenConcept from './TurtlePenConcept';
 import TurtleShapesConcept from './TurtleShapesConcept';
 import { pythonNavItems as navItems } from '../navItems';
-import lenfunctionConcept from "./lenfunctionConcept";
-
+import LenFunctionConcept from './lenfunctionConcept';
+import PythonTraceConcept from './PythonTraceConcept';
+import { pythonTraces } from './traces';
 
 export default function PythonPage() {
 	const router = useRouter();
 	const searchParams = useSearchParams();
-	const [selectedConcept, setSelectedConcept] = useState<string | null>(null);
+	const conceptFromUrl = searchParams.get('concept');
+	const [selectedConcept, setSelectedConcept] = useState(conceptFromUrl);
 
 	useEffect(() => {
-		const conceptFromUrl = searchParams.get('concept');
-		if (conceptFromUrl) {
-			setSelectedConcept(conceptFromUrl);
-		}
-	}, [searchParams]);
+		setSelectedConcept(conceptFromUrl);
+	}, [conceptFromUrl]);
 
 	const renderContent = (concept: string | null) => {
+		if (concept) {
+			const trace = pythonTraces.get(concept);
+			if (trace) return <PythonTraceConcept key={concept} trace={trace} />;
+		}
+
 		switch (concept) {
 			case 'turtle-intro':
 				return <TurtleIntroConcept />;
@@ -101,8 +105,9 @@ export default function PythonPage() {
 			case 'polymorphism':
 				return <PolymorphismConcept />;
 			case 'abstraction':
-				return <AbstractionConcept />;    case "len-function":
-      return <lenfunctionConcept />;
+				return <AbstractionConcept />;
+			case 'len-function':
+				return <LenFunctionConcept />;
 
 			default:
 				return null;
@@ -110,7 +115,7 @@ export default function PythonPage() {
 	};
 
 	const handleSelect = (value: string) => {
-		router.push(`/languages/python?concept=${value}`);
+		router.push(`/languages/python?concept=${encodeURIComponent(value)}`);
 		setSelectedConcept(value);
 	};
 

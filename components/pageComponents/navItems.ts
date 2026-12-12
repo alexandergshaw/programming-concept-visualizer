@@ -46,21 +46,16 @@ export const programmingBasicsNavItems: SidebarItem[] = [
       { label: 'Sorting', value: 'sorting' },
     ],
   },
-,
-  { label: "membership operators", value: "membership-operators" }
-,
-  { label: "boolean logic", value: "boolean-logic" }
-,
-  { label: "none type", value: "none-type" }
-,
-  { label: "string methods", value: "string-methods" }
-,
-  { label: "linked lists", value: "linked-lists" }
-,
-  { label: "searching algorithms", value: "searching-algorithms" }
+  { label: 'membership operators', value: 'membership-operators' },
+  { label: 'boolean logic', value: 'boolean-logic' },
+  { label: 'none type', value: 'none-type' },
+  { label: 'string methods', value: 'string-methods' },
+  { label: 'linked lists', value: 'linked-lists' },
+  { label: 'searching algorithms', value: 'searching-algorithms' },
 ];
 
 export const pythonNavItems: SidebarItem[] = [
+  { label: 'Your First Python Program', value: 'first-python-program' },
   {
     label: 'Turtle Graphics',
     value: 'turtle-graphics',
@@ -89,6 +84,7 @@ export const pythonNavItems: SidebarItem[] = [
       { label: 'Logical And / Or', value: 'logicalandor' },
       { label: 'For Loops', value: 'forloops' },
       { label: 'While Loops', value: 'whileloops' },
+      { label: 'Nested Loops', value: 'nested-loops' },
       { label: 'Accumulator Pattern', value: 'accumulator-pattern' },
     ],
   },
@@ -98,8 +94,10 @@ export const pythonNavItems: SidebarItem[] = [
     children: [
       { label: 'Lists', value: 'lists' },
       { label: 'Tuples', value: 'tuples' },
+      { label: 'List and Tuple Slicing', value: 'sequence-slicing' },
       { label: 'Sets', value: 'sets' },
       { label: 'Dictionaries', value: 'dicts' },
+      { label: 'Comprehensions and Sorting', value: 'comprehensions-sorting' },
     ],
   },
   {
@@ -116,6 +114,8 @@ export const pythonNavItems: SidebarItem[] = [
     children: [
       { label: 'Modules', value: 'modules' },
       { label: 'The math Library', value: 'math-library' },
+      { label: 'Text Files and String Cleanup', value: 'text-files' },
+      { label: 'Statistics and JSON', value: 'statistics-json' },
     ],
   },
   {
@@ -130,8 +130,17 @@ export const pythonNavItems: SidebarItem[] = [
       { label: 'Abstraction', value: 'abstraction' },
     ],
   },
-,
-  { label: "len function", value: "len-function" }
+  {
+    label: 'Reliable Programs and Projects',
+    value: 'reliable-programs-and-projects',
+    children: [
+      { label: 'Exceptions and Input Validation', value: 'exceptions-validation' },
+      { label: 'Debugging, Refactoring, and Regression Checks', value: 'debugging-refactoring' },
+      { label: 'Design a Small Python Program', value: 'program-design' },
+      { label: 'Implement, Test, and Demonstrate a Feature', value: 'project-testing' },
+    ],
+  },
+  { label: 'len function', value: 'len-function' },
 ];
 
 export const javascriptNavItems: SidebarItem[] = [
@@ -334,8 +343,7 @@ export const sqlNavItems: SidebarItem[] = [
       { label: 'Views', value: 'views' },
     ],
   },
-,
-  { label: "conditional filtering", value: "conditional-filtering" }
+  { label: 'conditional filtering', value: 'conditional-filtering' },
 ];
 
 export const databasesNavItems: SidebarItem[] = [
@@ -397,8 +405,7 @@ export const databasesNavItems: SidebarItem[] = [
       { label: 'Scaling', value: 'scaling' },
     ],
   },
-,
-  { label: "database tables", value: "database-tables" }
+  { label: 'database tables', value: 'database-tables' },
 ];
 
 export const cybersecurityNavItems: SidebarItem[] = [

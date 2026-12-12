@@ -1,11 +1,9 @@
 import React from 'react';
-import { 
-  ConceptWrapper, 
-  TableOfContents, 
-  Section, 
-  CalloutBox, 
-  CodeSnippet 
-} from 'components/common';
+import ConceptWrapper from '@/components/common/ConceptWrapper';
+import TableOfContents from '@/components/common/TableOfContents';
+import Section from '@/components/common/Section';
+import CalloutBox from '@/components/common/CalloutBox';
+import CodeSnippet from '@/components/common/CodeSnippet';
 
 export default function stringmethodsConcept() {
   const codeExample = `const url = "https://example.com";
@@ -33,7 +31,7 @@ if (url.startsWith("https")) {
           <p>
             The <code>startsWith()</code> method returns a boolean value (true or false). It is highly efficient for checking the beginning of strings without needing complex regular expressions.
           </p>
-          <CodeSnippet code={codeExample} language="typescript" />
+          <CodeSnippet lines={codeExample.split('\n').map((code) => ({ code }))} />
           <p>
             In this example, the condition evaluates the start of the string against the literal <code>"https"</code>. If the condition is met, the program proceeds with secure operations.
           </p>

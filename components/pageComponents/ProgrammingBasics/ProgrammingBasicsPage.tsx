@@ -15,17 +15,12 @@ import SubjectIcon from '@mui/icons-material/Subject';
 import AutoAwesomeMotionIcon from '@mui/icons-material/AutoAwesomeMotion'; 
 import FlowchartDesigner from './FlowchartDesigner';
 import BigOConcept from './BigOConcept';
-import membershipoperatorsConcept from "./membershipoperatorsConcept";
-import booleanlogicConcept from "./booleanlogicConcept";
-import nonetypeConcept from "./nonetypeConcept";
-import stringmethodsConcept from "./stringmethodsConcept";
-import linkedlistsConcept from "./linkedlistsConcept";
-import searchingalgorithmsConcept from "./searchingalgorithmsConcept";
-
-
-
-
-
+import MembershipOperatorsConcept from './membershipoperatorsConcept';
+import BooleanLogicConcept from './booleanlogicConcept';
+import NoneTypeConcept from './nonetypeConcept';
+import StringMethodsConcept from './stringmethodsConcept';
+import LinkedListsConcept from './linkedlistsConcept';
+import SearchingAlgorithmsConcept from './searchingalgorithmsConcept';
 
 // Data Structures + Algorithms concepts (general CS topics that live in the
 // Python folder but are surfaced here on the intro-to-programming page).
@@ -117,18 +112,19 @@ export default function ProgrammingBasicsPage() {
 			case 'searching':
 				return <SearchingConcept />;
 			case 'sorting':
-				return <SortingConcept />;    case "membership-operators":
-      return <membershipoperatorsConcept />;    case "boolean-logic":
-      return <booleanlogicConcept />;    case "none-type":
-      return <nonetypeConcept />;    case "string-methods":
-      return <stringmethodsConcept />;    case "linked-lists":
-      return <linkedlistsConcept />;    case "searching-algorithms":
-      return <searchingalgorithmsConcept />;
-
-
-
-
-
+				return <SortingConcept />;
+			case 'membership-operators':
+				return <MembershipOperatorsConcept />;
+			case 'boolean-logic':
+				return <BooleanLogicConcept />;
+			case 'none-type':
+				return <NoneTypeConcept />;
+			case 'string-methods':
+				return <StringMethodsConcept />;
+			case 'linked-lists':
+				return <LinkedListsConcept />;
+			case 'searching-algorithms':
+				return <SearchingAlgorithmsConcept />;
 
 			default:
 				return null;
