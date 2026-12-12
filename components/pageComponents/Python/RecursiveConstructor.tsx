@@ -360,7 +360,7 @@ const RecursiveConstructor: React.FC = () => {
 
                 <ConceptInfoCard>
                     <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1 }}>
-                        <Typography variant="h6" fontWeight={600}>{currentProblem.title}</Typography>
+                        <Typography variant="h6" data-no-permalink fontWeight={600}>{currentProblem.title}</Typography>
                         <Button 
                             startIcon={<CodeIcon />}
                             size="small"

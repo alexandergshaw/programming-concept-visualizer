@@ -30,6 +30,7 @@ function goToLesson(slug: string, hash = '') {
 beforeEach(() => {
   window.history.replaceState(null, '', '/');
   mockPush.mockClear();
+  jest.spyOn(window, 'scrollTo').mockImplementation(() => {});
 });
 
 afterEach(() => {
@@ -53,7 +54,6 @@ describe('Python visualizer permalinks', () => {
 
   it('scrolls to a deep-linked lesson heading once the page has mounted', async () => {
     goToLesson('text-files', '#interactive-example');
-    const scroll = jest.spyOn(window, 'scrollTo').mockImplementation(() => {});
     const rectangle = HTMLElement.prototype.getBoundingClientRect;
     jest.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
       const rect = rectangle.call(this);
@@ -62,9 +62,21 @@ describe('Python visualizer permalinks', () => {
 
     render(<PythonPage />);
 
-    await waitFor(() => expect(scroll).toHaveBeenCalledWith({ top: 336, behavior: 'instant' }));
+    await waitFor(() => expect(window.scrollTo).toHaveBeenCalledWith({ top: 336, behavior: 'instant' }));
     expect(window.location.search).toBe('?concept=text-files');
     expect(window.location.hash).toBe('#interactive-example');
+  });
+
+  it('provides the same permalink affordance on legacy sections and trace subsections', () => {
+    goToLesson('numeric-expressions');
+    const { unmount } = render(<PythonPage />);
+    expect(screen.getByRole('link', { name: 'Link to Arithmetic Operators' })).toHaveAttribute('href', '#arithmetic-operators');
+    unmount();
+
+    goToLesson('text-files');
+    render(<PythonPage />);
+    expect(screen.getByRole('link', { name: 'Link to Python Code' })).toHaveAttribute('href', '#python-code');
+    expect(screen.getByRole('link', { name: 'Link to Terminal Output' })).toHaveAttribute('href', '#terminal-output');
   });
 
   it('opens the practice permalink without changing the current lesson query', async () => {
@@ -92,7 +104,6 @@ describe('Python visualizer permalinks', () => {
 
   it('keeps the current fragment if the same lesson is selected again', () => {
     goToLesson('first-python-program', '#try-it-yourself');
-    jest.spyOn(window, 'scrollTo').mockImplementation(() => {});
     render(<PythonPage />);
     fireEvent.click(within(screen.getByRole('complementary')).getByText('Your First Python Program'));
 
@@ -102,10 +113,9 @@ describe('Python visualizer permalinks', () => {
 
   it('ignores an invalid fragment instead of breaking the lesson', () => {
     goToLesson('first-python-program', '#%E0%A4%A');
-    const scroll = jest.spyOn(window, 'scrollTo').mockImplementation(() => {});
     render(<PythonPage />);
 
     expect(screen.getByRole('heading', { name: 'Your First Python Program' })).toBeInTheDocument();
-    expect(scroll).not.toHaveBeenCalled();
+    expect(window.scrollTo).not.toHaveBeenCalled();
   });
 });

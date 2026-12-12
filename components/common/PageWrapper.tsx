@@ -1,7 +1,9 @@
 'use client';
 
+import { useRef } from 'react';
 import Sidebar, { SidebarItem } from './Sidebar';
 import Toolbar from './Toolbar';
+import useLessonPermalinks from './useLessonPermalinks';
 
 export interface PageWrapperProps {
     pageTitle: string,
@@ -14,6 +16,9 @@ export interface PageWrapperProps {
 }
 
 export default function PageWrapper(props: PageWrapperProps) {
+  const content = useRef<HTMLDivElement>(null);
+  useLessonPermalinks(content, props.activeValue);
+
   return (
     <main className="js-layout">
       <Sidebar title={props.pageTitle} items={props.navItems} defaultOpen={props.defaultOpen} onSelect={props.handleSelect} activeValue={props.activeValue} headerImage={props.headerImage} />
@@ -22,7 +27,7 @@ export default function PageWrapper(props: PageWrapperProps) {
             pushes the content clear of the fixed bar. */}
         <Toolbar />
         <section className="js-content">
-          <div className="js-content-inner">
+          <div className="js-content-inner" key={props.activeValue} ref={content}>
             {props.children}
           </div>
         </section>

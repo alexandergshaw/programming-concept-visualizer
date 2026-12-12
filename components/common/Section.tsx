@@ -1,6 +1,5 @@
 import { Typography } from "@mui/material";
 import { Box } from "@mui/system";
-import LinkIcon from "@mui/icons-material/Link";
 
 export interface SectionProps {
     title: string
@@ -34,28 +33,14 @@ export default function Section(props: SectionProps) {
                     >
                         {props.title}
                     </Typography>
-                    <Box
-                        component="a"
+                    <a
+                        className="lesson-permalink"
                         href={`#${encodeURIComponent(fragmentId)}`}
                         aria-label={`Link to ${props.title}`}
-                        sx={{
-                            display: 'inline-flex',
-                            flexShrink: 0,
-                            alignSelf: 'center',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            minWidth: 28,
-                            minHeight: 28,
-                            borderRadius: 1,
-                            color: 'var(--accent)',
-                            '&:hover': { bgcolor: 'var(--accent-bg)' },
-                            '&:focus-visible': { outline: '2px solid var(--accent)', outlineOffset: 2 },
-                        }}
-                    >
-                        <LinkIcon fontSize="small" />
-                    </Box>
+                        title={`Link to ${props.title}`}
+                    />
                 </Box>
-            ) : <Typography variant="h5">{props.title}</Typography>}
+            ) : <Typography variant="h5" data-section-title>{props.title}</Typography>}
             {props.subtitle && (
                 <Typography sx={{ mb: 2 }}>
                     {props.subtitle}

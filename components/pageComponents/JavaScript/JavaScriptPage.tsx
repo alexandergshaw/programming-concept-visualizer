@@ -127,7 +127,7 @@ export default function JavaScriptPage() {
   const renderCodePreview = () => {
     return (
       <div className="js-code-preview">
-        <div className="code-preview-header">
+        <div className="code-preview-header" data-no-permalink>
           <h5>JavaScript Code</h5>
         </div>
         <pre>

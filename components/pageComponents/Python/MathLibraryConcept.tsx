@@ -205,6 +205,7 @@ export default function MathLibraryConcept() {
               Use this function:
             </Typography>
             <Typography
+              component="p"
               variant="h6"
               sx={{ fontFamily: 'monospace', fontWeight: 700, color: 'var(--info)', my: 1 }}
             >

@@ -219,7 +219,7 @@ export default function EncapsulationConcept() {
           <div className="ds-viz">
             <Box sx={{ mb: 2, p: 2, borderRadius: 2, bgcolor: 'var(--success-bg)', border: '1px solid var(--success-bg)' }}>
               <Typography variant="caption" sx={{ color: 'var(--success)', display: 'block' }}>account.get_balance()</Typography>
-              <Typography variant="h5" sx={{ fontWeight: 700, color: 'var(--success)' }}>${balance}</Typography>
+              <Typography component="p" variant="h5" sx={{ fontWeight: 700, color: 'var(--success)' }}>${balance}</Typography>
             </Box>
 
             <div className="ds-controls">

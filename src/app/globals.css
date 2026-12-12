@@ -214,9 +214,45 @@ html {
   overflow-x: hidden;
 }
 
-.topic-section-anchor {
+.topic-section-anchor,
+[data-lesson-anchor] {
   /* Leave room for the 48px toolbar plus breathing space above the heading. */
   scroll-margin-top: var(--topic-section-offset, 64px);
+}
+
+.lesson-permalink {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  align-self: center;
+  flex: none;
+  vertical-align: middle;
+  width: 28px;
+  height: 28px;
+  border-radius: 4px;
+  color: var(--accent);
+}
+
+[data-lesson-anchor] > .lesson-permalink {
+  margin-inline-start: 0.25em;
+}
+
+.lesson-permalink::after {
+  content: '';
+  width: 18px;
+  height: 18px;
+  background: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M10 13a4 4 0 0 0 6 0l4-4a4 4 0 0 0-6-6l-2 2m2 6a4 4 0 0 0-6 0l-4 4a4 4 0 0 0 6 6l2-2'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+.lesson-permalink:hover,
+.lesson-permalink:focus-visible {
+  background: var(--accent-bg);
+}
+
+.lesson-permalink:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 @media (prefers-reduced-motion: reduce) {

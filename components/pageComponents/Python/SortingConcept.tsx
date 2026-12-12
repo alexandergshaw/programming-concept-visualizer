@@ -116,11 +116,11 @@ export default function SortingConcept() {
             <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap', mb: 2 }}>
               <Box sx={{ p: 1.25, px: 2, borderRadius: 2, bgcolor: 'var(--warning-bg)', border: '1px solid var(--warning)' }}>
                 <Typography variant="caption" sx={{ color: 'var(--warning)', display: 'block' }}>Comparisons</Typography>
-                <Typography variant="h6" sx={{ fontWeight: 700, color: 'var(--warning)' }}>{comparisons}</Typography>
+                <Typography component="p" variant="h6" sx={{ fontWeight: 700, color: 'var(--warning)' }}>{comparisons}</Typography>
               </Box>
               <Box sx={{ p: 1.25, px: 2, borderRadius: 2, bgcolor: 'var(--danger-bg)', border: '1px solid var(--danger-bg)' }}>
                 <Typography variant="caption" sx={{ color: 'var(--danger)', display: 'block' }}>Swaps</Typography>
-                <Typography variant="h6" sx={{ fontWeight: 700, color: 'var(--danger)' }}>{swaps}</Typography>
+                <Typography component="p" variant="h6" sx={{ fontWeight: 700, color: 'var(--danger)' }}>{swaps}</Typography>
               </Box>
             </Box>
 

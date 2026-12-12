@@ -116,7 +116,7 @@ export default function TurtleShapesConcept() {
                 <Typography variant="body2" sx={{ color: 'var(--ink-soft)' }}>
                   Turn at each corner:
                 </Typography>
-                <Typography variant="h5" sx={{ fontWeight: 700, color: 'var(--accent)' }}>
+                <Typography component="p" variant="h5" sx={{ fontWeight: 700, color: 'var(--accent)' }}>
                   360 ÷ {sides} = {turnAngle}°
                 </Typography>
                 <Typography variant="body2" sx={{ color: 'var(--ink-soft)', mt: 0.5 }}>

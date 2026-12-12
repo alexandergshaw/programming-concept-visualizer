@@ -203,13 +203,13 @@ export default function SearchingConcept() {
             <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap', mb: 2 }}>
               <Box sx={{ flex: 1, minWidth: 150, p: 1.5, borderRadius: 2, border: '1px solid', borderColor: algorithm === 'linear' ? 'var(--info)' : 'var(--line)', bgcolor: 'var(--paper-sunken)' }}>
                 <Typography variant="caption" sx={{ color: 'var(--ink-soft)', display: 'block' }}>Linear</Typography>
-                <Typography variant="h6" sx={{ color: 'var(--info)', fontWeight: 700 }}>
+                <Typography component="p" variant="h6" sx={{ color: 'var(--info)', fontWeight: 700 }}>
                   {linearResult.found ? `${linearResult.checks} checks` : `${linearResult.checks} (not found)`}
                 </Typography>
               </Box>
               <Box sx={{ flex: 1, minWidth: 150, p: 1.5, borderRadius: 2, border: '1px solid', borderColor: algorithm === 'binary' ? 'var(--info)' : 'var(--line)', bgcolor: 'var(--paper-sunken)' }}>
                 <Typography variant="caption" sx={{ color: 'var(--ink-soft)', display: 'block' }}>Binary</Typography>
-                <Typography variant="h6" sx={{ color: 'var(--feature)', fontWeight: 700 }}>
+                <Typography component="p" variant="h6" sx={{ color: 'var(--feature)', fontWeight: 700 }}>
                   {binaryResult.found ? `${binaryResult.checks} checks` : `${binaryResult.checks} (not found)`}
                 </Typography>
               </Box>

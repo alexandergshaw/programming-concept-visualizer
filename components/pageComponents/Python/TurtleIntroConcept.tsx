@@ -95,7 +95,7 @@ export default function TurtleIntroConcept() {
                 <Typography variant="body2" sx={{ color: 'var(--ink-soft)' }}>
                   The dashed arrow shows where <code>t.forward()</code> would go.
                 </Typography>
-                <Typography variant="h6" sx={{ fontWeight: 700, color: 'var(--accent)', mt: 0.5 }}>
+                <Typography component="p" variant="h6" sx={{ fontWeight: 700, color: 'var(--accent)', mt: 0.5 }}>
                   Facing {headingToCompass(heading)}
                 </Typography>
                 <Typography variant="body2" sx={{ color: 'var(--ink-soft)', mt: 0.5 }}>

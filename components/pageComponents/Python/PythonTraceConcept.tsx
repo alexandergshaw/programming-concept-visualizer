@@ -86,7 +86,7 @@ export default function PythonTraceConcept({ trace }: { trace: PythonTrace }) {
                 <Typography variant="overline" sx={{ color: 'var(--ink-soft)' }}>
                   Step {current + 1} of {steps.length}
                 </Typography>
-                <Typography component="h3" variant="h6" sx={{ mb: 0.75 }}>{step.title}</Typography>
+                <Typography component="h3" variant="h6" data-no-permalink sx={{ mb: 0.75 }}>{step.title}</Typography>
                 <Typography variant="body2">{step.explanation}</Typography>
               </Box>
               <Stack direction="row" gap={1} flexWrap="wrap" sx={{ mt: 2 }}>
