@@ -146,7 +146,7 @@ export default function ClassesObjectsConcept() {
           </Alert>
         </Section>
 
-        <Section title="Defining a Class and Creating Objects">
+        <Section title="Defining a Class and Creating Objects" fragmentId="walkthrough">
           <Typography variant="body2" paragraph>
             Let&apos;s define a <code>Dog</code> class and use it to create some actual dogs. Hover over each labeled part to see what it does.
           </Typography>
@@ -198,7 +198,7 @@ print(buddy.name)`}
           </ConceptInfoCard>
         </Section>
 
-        <Section title="Try It Yourself: An Object Factory">
+        <Section title="Try It Yourself: An Object Factory" fragmentId="interactive-example">
           <Typography variant="body2" paragraph>
             The <code>Dog</code> class is the blueprint. Fill in a name and breed, then create as many <code>Dog</code> objects as you like. Each one is an independent instance with its own data — and each can run the same <code>bark()</code> method.
           </Typography>

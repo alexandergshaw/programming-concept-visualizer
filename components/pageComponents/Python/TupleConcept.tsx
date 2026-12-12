@@ -81,6 +81,7 @@ export default function TupleConcept() {
           </Section>
           <Section
             title="Accessing Values in a Tuple"
+            fragmentId="interactive-example"
             subtitle="How to get a value from a tuple using its index"
           >
             <StepThroughCodeAnimation

@@ -314,6 +314,7 @@ export default function UserInputConcept() {
                     {/* --- Animated Demonstration --- */}
                     <Section
                         title="How Python Input Works (Animated)"
+                        fragmentId="interactive-example"
                         subtitle="Watch how Python executes an input program step by step:"
                     >
                         <PythonConsoleAnimation

@@ -288,6 +288,7 @@ export default function IfElseConcept() {
         </Section>
         <Section
           title="Basic If Statement"
+          fragmentId="walkthrough"
           subtitle="How to use if to run code only when a condition is true"
         >
 
@@ -363,6 +364,7 @@ export default function IfElseConcept() {
           />
           <Section
             title="Try It Yourself: If, Elif, Else"
+            fragmentId="interactive-example"
             subtitle="Change the color and run the code"
           >
             <ColorDropdownPythonSnippet />

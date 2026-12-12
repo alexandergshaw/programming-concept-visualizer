@@ -126,6 +126,7 @@ export default function DictConcept() {
           </Section>
           <Section
             title="Accessing Values in a Dictionary"
+            fragmentId="interactive-example"
             subtitle="How to get a value from a dictionary using its key"
           >
             <StepThroughCodeAnimation

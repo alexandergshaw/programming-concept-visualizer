@@ -149,7 +149,7 @@ export default function PolymorphismConcept() {
           </ConceptInfoCard>
         </Section>
 
-        <Section title="Try It Yourself: One Call, Many Shapes">
+        <Section title="Try It Yourself: One Call, Many Shapes" fragmentId="interactive-example">
           <Typography variant="body2" paragraph>
             Three different shape classes each define their own <code>area()</code>. Adjust their dimensions, then run a single loop that calls <code>shape.area()</code> on every one — the same call produces a different, correct result for each type.
           </Typography>

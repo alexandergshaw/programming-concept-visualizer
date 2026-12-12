@@ -334,7 +334,7 @@ describe_pet(animal_type="fish", name="Bubbles")  # Output: I have a fish named 
           </ConceptInfoCard>
         </Section>
 
-        <Section title="Try It Out">
+        <Section title="Try It Out" fragmentId="interactive-example">
           <ConceptInfoCard>
             <Typography variant="body2" gutterBottom>
               Here&apos;s a practical example of a function that calculates area:

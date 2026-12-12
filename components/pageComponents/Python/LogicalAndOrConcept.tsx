@@ -295,6 +295,7 @@ export default function LogicalAndOrConcept() {
                     />
                     <Section
                         title="Try It Yourself: and"
+                        fragmentId="interactive-example"
                         subtitle="Change the values and run the code"
                     >
                         <AndOrPlayground />

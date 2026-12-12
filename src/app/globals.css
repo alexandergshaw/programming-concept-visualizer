@@ -214,6 +214,17 @@ html {
   overflow-x: hidden;
 }
 
+.topic-section-anchor {
+  /* Leave room for the 48px toolbar plus breathing space above the heading. */
+  scroll-margin-top: var(--topic-section-offset, 64px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
 body {
   background: var(--paper);
   color: var(--ink);

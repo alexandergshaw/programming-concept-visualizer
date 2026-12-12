@@ -143,6 +143,7 @@ export default function NumericExpressionsConcept() {
 
         <Section
           title="Solving a Problem with Variables"
+          fragmentId="interactive-example"
           subtitle="The real power: store each input in a well-named variable, then write one expression per quantity you need. Change the inputs below and watch the expressions recompute."
         >
           <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2, mb: 3 }}>

@@ -1,5 +1,5 @@
-import React, { ReactNode, ReactElement } from 'react';
-import Section from './Section';
+import React, { ReactNode, ReactElement, type CSSProperties } from 'react';
+import Section, { sectionId, type SectionProps } from './Section';
 
 interface TableOfContentsProps {
     children: ReactNode;
@@ -14,33 +14,27 @@ interface SectionItem {
     children: SectionItem[];
 }
 
+type SectionHeadingProps = Pick<SectionProps, 'title' | 'fragmentId' | 'children'>;
+
 const extractSections = (nodes: ReactNode): SectionItem[] =>
     React.Children.toArray(nodes)
         .filter(
-            (child): child is ReactElement<{ title: string; children?: ReactNode }> =>
-                React.isValidElement(child) && typeof (child.props as SectionItem).title === 'string'
+            (child): child is ReactElement<SectionHeadingProps> =>
+                React.isValidElement(child) && typeof (child.props as SectionHeadingProps).title === 'string'
         )
         .map((child): SectionItem => ({
             title: child.props.title,
-            id: child.props.title.replace(/\s+/g, '-').toLowerCase(),
+            id: child.props.fragmentId ?? sectionId(child.props.title),
             element: child,
             children: extractSections(child.props.children),
         }));
 
 const TableOfContents: React.FC<TableOfContentsProps> = ({
     children,
-    scrollOffset = 50,
+    scrollOffset,
     numbered,
 }: TableOfContentsProps): ReactElement => {
     const sections = extractSections(children);
-
-    const handleLinkClick = (id: string) => (e: React.MouseEvent<HTMLAnchorElement>): void => {
-        e.preventDefault();
-        const el = document.getElementById(id);
-        if (el) {
-            window.scrollTo({ top: el.offsetTop - scrollOffset, behavior: 'smooth' });
-        }
-    };
 
     const getListStyleType = (level: number): string => {
         if (!numbered) return 'none';
@@ -63,9 +57,8 @@ const TableOfContents: React.FC<TableOfContentsProps> = ({
             {sections.map(({ title, id, children }) => (
                 <li key={id} style={{ marginBottom: 8 }}>
                     <a
-                        href={`#${id}`}
+                        href={`#${encodeURIComponent(id)}`}
                         style={{ textDecoration: 'none', color: 'var(--accent)' }}
-                        onClick={handleLinkClick(id)}
                     >
                         {title}
                     </a>
@@ -75,30 +68,15 @@ const TableOfContents: React.FC<TableOfContentsProps> = ({
         </ol>
     );
 
-    // --- Render section numbers for headings as well ---
-    const renderSectionWithNumber = (
-        section: SectionItem,
-    ): React.ReactNode => {
-        const elementProps = section.element.props as { children?: ReactNode };
-
-        return (
-            <div key={section.id} id={section.id}>
-                <div>
-                    {React.cloneElement(
-                        section.element,
-                        {},
-                        elementProps.children
-                    )}
-                </div>
-            </div>
-        );
-    };
-
     return (
         <Section title="Table of Contents" subtitle="Click on a section to jump to it:">
             {renderToc(sections)}
-            <div style={{ marginTop: 20 }}>
-                {sections.map(section => renderSectionWithNumber(section))}
+            <div style={{ marginTop: 20, '--topic-section-offset': scrollOffset === undefined ? undefined : `${scrollOffset}px` } as CSSProperties}>
+                {sections.map(({ id, element }) => (
+                    <div key={id} id={element.type === Section ? undefined : id} className="topic-section-anchor">
+                        {element}
+                    </div>
+                ))}
             </div>
         </Section>
     );

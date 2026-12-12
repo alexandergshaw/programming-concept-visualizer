@@ -90,6 +90,7 @@ export default function SetConcept() {
           </Section>
           <Section
             title="Accessing Values in a Set"
+            fragmentId="interactive-example"
           >
             <div style={{ marginBottom: 16 }}>
               <b>Note:</b> You <b>cannot</b> access a set by index in Python, because sets are unordered collections. If you need to access items by position, use a list or tuple instead.

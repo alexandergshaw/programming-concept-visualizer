@@ -131,7 +131,7 @@ export default function InheritanceConcept() {
           </ConceptInfoCard>
         </Section>
 
-        <Section title="Creating a Child Class">
+        <Section title="Creating a Child Class" fragmentId="walkthrough">
           <Typography variant="body2" paragraph>
             To inherit, put the parent class name in parentheses after the child class name. Hover the parts below:
           </Typography>
@@ -177,7 +177,7 @@ class Dog(Animal):
           </ConceptInfoCard>
         </Section>
 
-        <Section title="Try It Yourself: Subclasses in Action">
+        <Section title="Try It Yourself: Subclasses in Action" fragmentId="interactive-example">
           <Typography variant="body2" paragraph>
             <code>Dog</code>, <code>Cat</code>, and <code>Cow</code> all inherit from <code>Animal</code>. Each one reuses the inherited <code>name</code> attribute but provides its own version of <code>speak()</code>. Pick a subclass, give it a name, and run it.
           </Typography>

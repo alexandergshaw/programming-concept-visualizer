@@ -160,10 +160,7 @@ export default function ModulesConcept() {
             </Box>
           </ConceptInfoCard>
 
-          <Box sx={{ my: 4 }}>
-            <Typography variant="subtitle1" gutterBottom fontWeight="medium">
-              Using Built-in Modules
-            </Typography>
+          <Section title="Using Built-in Modules" fragmentId="interactive-example">
             <ConceptInfoCard>
               <Typography variant="body2" paragraph>
                 Python comes with many built-in modules. Here&apos;s how to use them:
@@ -173,12 +170,9 @@ export default function ModulesConcept() {
                 steps={moduleImportSteps}
               />
             </ConceptInfoCard>
-          </Box>
+          </Section>
 
-          <Box sx={{ mb: 4 }}>
-            <Typography variant="subtitle1" gutterBottom fontWeight="medium">
-              Creating Your Own Module
-            </Typography>
+          <Section title="Creating Your Own Module" fragmentId="walkthrough">
             <ConceptInfoCard>
               <Typography variant="body2" paragraph>
                 You can create your own modules to organize and share your code:
@@ -188,7 +182,7 @@ export default function ModulesConcept() {
                 steps={customModuleSteps}
               />
             </ConceptInfoCard>
-          </Box>
+          </Section>
         </Section>
 
         <Section title="Module Import Patterns">
@@ -282,4 +276,4 @@ export default function ModulesConcept() {
       </TableOfContents>
     </ConceptWrapper>
   );
-} 
+}

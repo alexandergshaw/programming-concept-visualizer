@@ -124,8 +124,9 @@ describe('globals.css theme tokens', () => {
 
 // --- No component/stylesheet references an undefined token ------------------
 
-// Fonts are injected by next/font on <body>, not declared in globals.css.
-const EXTERNAL_VARS = new Set(['font-geist-sans', 'font-geist-mono', 'font-serif']);
+// next/font injects font variables. TableOfContents can set a local offset with
+// a stylesheet fallback. Neither is a theme color token.
+const EXTERNAL_VARS = new Set(['font-geist-sans', 'font-geist-mono', 'font-serif', 'topic-section-offset']);
 
 function walk(dir: string, exts: RegExp): string[] {
   const out: string[] = [];

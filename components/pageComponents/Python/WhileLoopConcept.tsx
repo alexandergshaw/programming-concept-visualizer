@@ -43,7 +43,7 @@ export default function WhileLoopConcept() {
                         A <b>while loop</b> lets you repeat code as long as a condition is <b>true</b>. It&apos;s like saying: &quot;Keep doing this until something changes.&quot;
                     </p>
                 </Section>
-                <Section title="Basic While Loop (Code Animation)">
+                <Section title="Basic While Loop (Code Animation)" fragmentId="interactive-example">
                     <StepThroughCodeAnimation
                         code={[
                             'count = 0',
@@ -141,7 +141,7 @@ export default function WhileLoopConcept() {
                         ]}
                     />
                 </Section>
-                <Section title="Tips & Common Mistakes">
+                <Section title="Tips & Common Mistakes" fragmentId="common-mistakes">
                     <ul>
                         <li>Make sure your loop condition will eventually become <b>false</b>, or use <b>break</b> to exit.</li>
                         <li>Use <b>while</b> when you don&apos;t know exactly how many times you need to loop.</li>

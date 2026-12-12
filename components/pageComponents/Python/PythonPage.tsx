@@ -45,6 +45,29 @@ export default function PythonPage() {
 		setSelectedConcept(conceptFromUrl);
 	}, [conceptFromUrl]);
 
+	useEffect(() => {
+		if (!selectedConcept || !window.location.hash) return;
+
+		let anchorId: string;
+		try {
+			anchorId = decodeURIComponent(window.location.hash.slice(1));
+		} catch {
+			return;
+		}
+
+		// The requested heading might not exist until the client mounts its lesson.
+		const frame = window.requestAnimationFrame(() => {
+			const target = document.getElementById(anchorId);
+			if (!target) return;
+
+			const offset = Number.parseFloat(getComputedStyle(target).scrollMarginTop);
+			const top = window.scrollY + target.getBoundingClientRect().top - (Number.isFinite(offset) ? offset : 64);
+			// Scroll this document only, so an embedded lesson leaves Blackboard in place.
+			window.scrollTo({ top: Math.max(0, top), behavior: 'instant' });
+		});
+		return () => window.cancelAnimationFrame(frame);
+	}, [selectedConcept]);
+
 	const renderContent = (concept: string | null) => {
 		if (concept) {
 			const trace = pythonTraces.get(concept);
@@ -115,6 +138,7 @@ export default function PythonPage() {
 	};
 
 	const handleSelect = (value: string) => {
+		if (value === selectedConcept) return;
 		router.push(`/languages/python?concept=${encodeURIComponent(value)}`);
 		setSelectedConcept(value);
 	};

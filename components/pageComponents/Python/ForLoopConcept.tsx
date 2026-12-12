@@ -64,7 +64,7 @@ export default function ForLoopConcept() {
                         A <b>for loop</b> lets you run code for each item in a sequence (like a list, tuple, or string). It&apos;s perfect when you know how many times you want to repeat something.
                     </p>
                 </Section>
-                <Section title="Try It: Interactive For Loop">
+                <Section title="Try It: Interactive For Loop" fragmentId="walkthrough">
                     <InteractiveStepThrough
                         codeTemplate={inputs => [
                             `fruits = ["${inputs.fruit1}", "${inputs.fruit2}", "${inputs.fruit3}"]`,
@@ -161,7 +161,7 @@ export default function ForLoopConcept() {
                         ]}
                     />
                 </Section>
-                <Section title="What is range()? (Interactive)">
+                <Section title="What is range()? (Interactive)" fragmentId="interactive-example">
                     <p>
                         <b>range</b> is a built-in Python function that generates a sequence of numbers, starting from 0 by default, and stopping before the number you give it. It&apos;s commonly used to repeat something a specific number of times in a loop.
                     </p>
@@ -232,7 +232,7 @@ export default function ForLoopConcept() {
                         steps={filesSteps}
                     />
                 </Section>
-                <Section title="Tips & Common Mistakes">
+                <Section title="Tips & Common Mistakes" fragmentId="common-mistakes">
                     <ul>
                         <li>Use <b>for</b> when you know how many times to repeat, or when looping through a collection.</li>
                         <li>Remember: <b>range(n)</b> goes from 0 up to (but not including) n.</li>

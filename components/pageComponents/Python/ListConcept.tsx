@@ -177,6 +177,7 @@ export default function ListConcept() {
         </Section>
         <Section
           title="Updating Values in a List"
+          fragmentId="interactive-example"
         >
           <div
             style={{

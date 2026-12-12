@@ -24,7 +24,7 @@ export default function PythonTraceConcept({ trace }: { trace: PythonTrace }) {
 
   return (
     <ConceptWrapper title={trace.title} description={trace.description}>
-      <Section title="Step Through the Example">
+      <Section title="Step Through the Example" fragmentId="interactive-example">
         <Typography variant="body2" sx={{ color: 'var(--ink-soft)', mt: 1, mb: 2 }}>
           Use Next Step to see which code runs, how values change, and what Python prints.
         </Typography>
@@ -127,7 +127,7 @@ export default function PythonTraceConcept({ trace }: { trace: PythonTrace }) {
         </Box>
       </Section>
 
-      <Section title="Try It Yourself">
+      <Section title="Try It Yourself" fragmentId="try-it-yourself">
         <Typography variant="body2" sx={{ mb: 1 }}>{trace.challenge.question}</Typography>
         <Box component="details" sx={panel}>
           <Box component="summary" sx={{ cursor: 'pointer', fontWeight: 700, color: 'var(--accent-strong)' }}>Reveal the Answer</Box>

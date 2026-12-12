@@ -193,7 +193,7 @@ p = Person("Sam", 30)`}
           </Alert>
         </Section>
 
-        <Section title="Try It Yourself: Instance vs. Class Attributes">
+        <Section title="Try It Yourself: Instance vs. Class Attributes" fragmentId="interactive-example">
           <Typography variant="body2" paragraph>
             Both accounts are built from the same <code>BankAccount</code> class. The <code>bank_name</code> is a <strong>class attribute</strong> shared by every account, while <code>owner</code> and <code>balance</code> are <strong>instance attributes</strong> unique to each one. Change the bank name and watch it update everywhere; deposit into one account and watch the other stay untouched.
           </Typography>
