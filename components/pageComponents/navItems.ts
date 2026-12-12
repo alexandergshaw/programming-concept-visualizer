@@ -588,3 +588,22 @@ export const projectManagementNavItems: SidebarItem[] = [
     ],
   },
 ];
+
+export const javaNavItems: SidebarItem[] = [
+  { label: 'Java and Git', value: 'java-git' },
+  { label: 'Classes and Objects', value: 'objects' },
+  { label: 'Validation and Exceptions', value: 'validation' },
+  { label: 'Collections', value: 'collections' },
+  { label: 'Inheritance', value: 'inheritance' },
+  { label: 'Interfaces and Composition', value: 'interfaces' },
+  { label: 'Files', value: 'files' },
+  { label: 'Debugging and Tests', value: 'debugging' },
+  { label: 'SQL and Data Modeling', value: 'sql' },
+  { label: 'Persistent Loans', value: 'persistence' },
+  { label: 'Events and Controls', value: 'events' },
+  { label: 'Accessible Interfaces', value: 'accessibility' },
+  { label: 'Queues and Waitlists', value: 'queues' },
+  { label: 'Usage Charts', value: 'rates' },
+  { label: 'Integration and Review', value: 'integration' },
+  { label: 'Scenario Testing and Release', value: 'release' },
+];
