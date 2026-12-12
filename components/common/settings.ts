@@ -14,20 +14,36 @@ export type { ThemePreference } from './themeConfig';
  */
 
 const SETTINGS_EVENT = 'pcv:settingschange';
+let sessionTheme: ThemePreference | undefined;
 
 // --- Theme preference -------------------------------------------------------
 
 /** The selected color theme. "corporate" is the default look. */
 export function getThemePreference(): ThemePreference {
   if (typeof window === 'undefined') return DEFAULT_THEME;
-  return normalizeTheme(window.localStorage.getItem(THEME_KEY));
+  if (sessionTheme) return sessionTheme;
+  try {
+    return normalizeTheme(window.localStorage.getItem(THEME_KEY));
+  } catch {
+    return DEFAULT_THEME;
+  }
 }
 
 export function setThemePreference(value: ThemePreference): void {
   if (typeof window === 'undefined') return;
-  window.localStorage.setItem(THEME_KEY, value);
-  // Keep a cookie copy so the server-rendered HTML matches on the next load.
-  document.cookie = `${THEME_COOKIE}=${value}; path=/; max-age=31536000; SameSite=Lax`;
+  try {
+    window.localStorage.setItem(THEME_KEY, value);
+    sessionTheme = undefined;
+  } catch {
+    // Embedded browsers can deny storage. The theme still works for this page.
+    sessionTheme = value;
+  }
+  try {
+    // Keep a cookie copy so the server-rendered HTML matches on the next load.
+    document.cookie = `${THEME_COOKIE}=${value}; path=/; max-age=31536000; SameSite=Lax`;
+  } catch {
+    // Persistence is optional in an iframe.
+  }
   window.dispatchEvent(new Event(SETTINGS_EVENT));
 }
 

@@ -85,6 +85,22 @@ describe('useThemePreference', () => {
     const { result } = renderHook(() => useThemePreference());
     expect(result.current[1]).toBe(setThemePreference);
   });
+
+  it('keeps the page and theme control usable if iframe storage is blocked', () => {
+    const blocked = jest.spyOn(window, 'localStorage', 'get').mockImplementation(() => {
+      throw new DOMException('Storage is blocked', 'SecurityError');
+    });
+    try {
+      const { result } = renderHook(() => useThemePreference());
+      expect(result.current[0]).toBe('corporate');
+      act(() => result.current[1]('academic'));
+      expect(result.current[0]).toBe('academic');
+      expect(getThemePreference()).toBe('academic');
+    } finally {
+      blocked.mockRestore();
+      act(() => setThemePreference('corporate'));
+    }
+  });
 });
 
 describe('open-sections persistence', () => {
