@@ -1,7 +1,7 @@
 'use client';
 
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faPython, faJs, faReact } from '@fortawesome/free-brands-svg-icons';
+import { faPython, faJava, faJs, faReact } from '@fortawesome/free-brands-svg-icons';
 import { faDatabase, faGraduationCap, faBug, faSitemap, faShieldHalved } from '@fortawesome/free-solid-svg-icons';
 import type { IconDefinition } from '@fortawesome/fontawesome-svg-core';
 import { useThemePreference } from './settings';
@@ -15,6 +15,7 @@ interface Entry {
 // Tints are chosen to read well on the dark sidebar.
 function resolve(title: string): Entry | null {
   const t = title.toLowerCase();
+  if (t === 'java') return { icon: faJava, color: '#faac70' };
   if (t.includes('python')) return { icon: faPython, color: '#5a9fd4' };
   if (t.includes('javascript')) return { icon: faJs, color: '#f7df1e' };
   if (t.includes('react')) return { icon: faReact, color: '#61dafb' };

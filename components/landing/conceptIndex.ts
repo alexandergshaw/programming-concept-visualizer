@@ -12,6 +12,7 @@ import type { TopicCategory } from './topics';
 import { topicNodes } from './topics';
 import {
   programmingBasicsNavItems,
+  javaNavItems,
   pythonNavItems,
   javascriptNavItems,
   reactNavItems,
@@ -40,6 +41,7 @@ export interface ConceptEntry {
 
 const navByTopic: Record<string, SidebarItem[]> = {
   'programming-basics': programmingBasicsNavItems,
+  java: javaNavItems,
   python: pythonNavItems,
   javascript: javascriptNavItems,
   react: reactNavItems,

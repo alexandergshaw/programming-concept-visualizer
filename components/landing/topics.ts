@@ -33,6 +33,7 @@ export interface TopicLink {
 
 export const topicNodes: TopicNode[] = [
   { id: 'programming-basics', label: 'Programming Basics', type: 'Fundamentals', route: '/skills/programming-basics', category: 'foundation' },
+  { id: 'java', label: 'Java', type: 'Programming Language', route: '/languages/java', category: 'language' },
   { id: 'python', label: 'Python', type: 'Programming Language', route: '/languages/python', category: 'language' },
   { id: 'javascript', label: 'JavaScript', type: 'Programming Language', route: '/languages/javascript', category: 'language' },
   { id: 'react', label: 'React', type: 'Library', route: '/languages/react', category: 'web' },
@@ -45,6 +46,9 @@ export const topicNodes: TopicNode[] = [
 ];
 
 export const topicLinks: TopicLink[] = [
+  { source: 'programming-basics', target: 'java' },
+  { source: 'java', target: 'sql' },
+  { source: 'java', target: 'software-testing' },
   { source: 'programming-basics', target: 'python' },
   { source: 'programming-basics', target: 'javascript' },
   { source: 'programming-basics', target: 'software-testing' },
