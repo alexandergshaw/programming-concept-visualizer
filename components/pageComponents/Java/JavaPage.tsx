@@ -2,13 +2,14 @@
 
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useState } from 'react';
-import { Button, Stack } from '@mui/material';
+import { Button, Stack, useTheme } from '@mui/material';
 import PageWrapper from '../../common/PageWrapper';
 import Section from '../../common/Section';
 import { javaNavItems } from '../navItems';
 import { examples } from './examples';
 
 function Example({ lesson }: { lesson: typeof examples[number] }) {
+  const theme = useTheme();
   const [run, setRun] = useState(0);
   const [step, setStep] = useState(0);
   const path = lesson.runs[run];
@@ -17,7 +18,7 @@ function Example({ lesson }: { lesson: typeof examples[number] }) {
     <p>{lesson.problem}</p>
     <Section title="How It Works" fragmentId="how-it-works">
       <p>{lesson.explanation}</p>
-      <pre style={{whiteSpace:'pre-wrap', overflowWrap:'anywhere', background:'#112640', color:'white', padding:'1rem', borderRadius:8}}><code>{lesson.code}</code></pre>
+      <pre style={{whiteSpace:'pre-wrap', overflowWrap:'anywhere', background:theme.palette.action.hover, color:theme.palette.text.primary, padding:'1rem', borderRadius:8}}><code>{lesson.code}</code></pre>
     </Section>
     <Section title="Interactive Example" fragmentId="interactive-example">
       <p>Choose a case. Predict what changes before advancing one step at a time.</p>
@@ -25,7 +26,7 @@ function Example({ lesson }: { lesson: typeof examples[number] }) {
         {lesson.runs.map((r,i)=><Button key={i} variant={i===run?'contained':'outlined'} aria-pressed={i===run} onClick={()=>{setRun(i); setStep(0)}}>{r[0]}</Button>)}
       </Stack>
       <ol style={{paddingLeft:'1.6em'}} aria-live="polite">
-        {path.slice(0,step+1).map((value,index)=><li key={index} aria-current={index===step?'step':undefined} style={{padding:'0.65rem',borderLeft:'4px solid '+(index===step?'#248ba9':'#91a4bf'),marginBlock:6,fontWeight:index===step?700:400}}>{value}</li>)}
+        {path.slice(0,step+1).map((value,index)=><li key={index} aria-current={index===step?'step':undefined} style={{padding:'0.65rem',borderLeft:'4px solid '+(index===step?theme.palette.primary.main:theme.palette.divider),marginBlock:6,fontWeight:index===step?700:400}}>{value}</li>)}
       </ol>
       {lesson.id==='rates' && step===path.length-1 && <meter style={{width:'100%',height:36}} aria-label="Share of total" min={0} max={100} value={run===0?50:40}/>}
       <Stack direction="row" gap={1} flexWrap="wrap">
