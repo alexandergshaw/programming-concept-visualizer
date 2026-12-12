@@ -314,36 +314,6 @@ export default function JQuerySelectorsAndChainingConcept() {
           <Typography variant="body2" paragraph>
             jQuery makes it super easy to find and work with elements on your webpage.
           </Typography>
-          <div style={{
-            position: 'relative',
-            width: '100%',
-            height: 0,
-            paddingTop: '56.25%',
-            paddingBottom: 0,
-            boxShadow: '0 2px 8px 0 rgba(63,69,81,0.16)',
-            marginTop: '1.6em',
-            marginBottom: '0.9em',
-            overflow: 'hidden',
-            borderRadius: 8,
-            willChange: 'transform'
-          }}>
-            <iframe
-              loading="lazy"
-              style={{
-                position: 'absolute',
-                width: '100%',
-                height: '100%',
-                top: 0,
-                left: 0,
-                border: 'none',
-                padding: 0,
-                margin: 0
-              }}
-              src="https://www.canva.com/design/DAGscaWUiuQ/_fhkwVaAFGCzvGR9PrzfyA/watch?embed"
-              allowFullScreen
-              allow="fullscreen"
-            />
-          </div>
           <ConceptInfoCard>
             <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 4 }}>
               <Box>
@@ -469,38 +439,6 @@ export default function JQuerySelectorsAndChainingConcept() {
             jQuery lets you run multiple methods one after another - this is called &quot;chaining&quot;.
             Try out these examples to see method chaining in action:
           </Typography>
-          <div
-            style={{
-              position: 'relative',
-              width: '100%',
-              height: 0,
-              paddingTop: '56.25%',
-              paddingBottom: 0,
-              boxShadow: '0 2px 8px 0 rgba(63,69,81,0.16)',
-              marginTop: '1.6em',
-              marginBottom: '0.9em',
-              overflow: 'hidden',
-              borderRadius: 8,
-              willChange: 'transform'
-            }}
-          >
-            <iframe
-              loading="lazy"
-              style={{
-                position: 'absolute',
-                width: '100%',
-                height: '100%',
-                top: 0,
-                left: 0,
-                border: 'none',
-                padding: 0,
-                margin: 0
-              }}
-              src="https://www.canva.com/design/DAGsceyN2eI/k3ZxlMKnJojaJWyQpGMTBw/watch?embed"
-              allowFullScreen
-              allow="fullscreen"
-            />
-          </div>
 
           <Typography variant="subtitle1" sx={{ mt: 4, mb: 2 }} fontWeight="medium">Common Chaining Examples</Typography>
           <Box sx={{ display: 'flex', flexDirection: 'column', gap: 4 }}>

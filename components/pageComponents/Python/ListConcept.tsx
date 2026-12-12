@@ -46,38 +46,6 @@ export default function ListConcept() {
     >
       <TableOfContents numbered>
         <Section title="Introduction">
-          <div
-            style={{
-              position: 'relative',
-              width: '100%',
-              height: 0,
-              paddingTop: '56.25%',
-              paddingBottom: 0,
-              boxShadow: '0 2px 8px 0 rgba(63,69,81,0.16)',
-              marginTop: '1.6em',
-              marginBottom: '0.9em',
-              overflow: 'hidden',
-              borderRadius: 8,
-              willChange: 'transform',
-            }}
-          >
-            <iframe
-              loading="lazy"
-              style={{
-                position: 'absolute',
-                width: '100%',
-                height: '100%',
-                top: 0,
-                left: 0,
-                border: 'none',
-                padding: 0,
-                margin: 0,
-              }}
-              src="https://www.canva.com/design/DAGrIIVwShc/zn7wJdeCEKMqAqxzYsdAdQ/watch?embed"
-              allowFullScreen
-              allow="fullscreen"
-            />
-          </div>
           <Section
             title="Creating a List"
           >
@@ -179,38 +147,6 @@ export default function ListConcept() {
           title="Updating Values in a List"
           fragmentId="interactive-example"
         >
-          <div
-            style={{
-              position: 'relative',
-              width: '100%',
-              height: 0,
-              paddingTop: '56.25%',
-              paddingBottom: 0,
-              boxShadow: '0 2px 8px 0 rgba(63,69,81,0.16)',
-              marginTop: '1.6em',
-              marginBottom: '0.9em',
-              overflow: 'hidden',
-              borderRadius: 8,
-              willChange: 'transform',
-            }}
-          >
-            <iframe
-              loading="lazy"
-              style={{
-                position: 'absolute',
-                width: '100%',
-                height: '100%',
-                top: 0,
-                left: 0,
-                border: 'none',
-                padding: 0,
-                margin: 0,
-              }}
-              src="https://www.canva.com/design/DAGrIKbOFUo/YRLEV7p54o1B-k8u-Pvmgw/watch?embed"
-              allowFullScreen
-              allow="fullscreen"
-            />
-          </div>
           <StepThroughCodeAnimation
             code={[
               'cars = ["Toyota", "Honda", "Ford"]',
@@ -240,70 +176,6 @@ export default function ListConcept() {
         <Section
           title="Adding and Removing Values"
         >
-          <div
-            style={{
-              position: 'relative',
-              width: '100%',
-              height: 0,
-              paddingTop: '56.25%',
-              paddingBottom: 0,
-              boxShadow: '0 2px 8px 0 rgba(63,69,81,0.16)',
-              marginTop: '1.6em',
-              marginBottom: '0.9em',
-              overflow: 'hidden',
-              borderRadius: 8,
-              willChange: 'transform',
-            }}
-          >
-            <iframe
-              loading="lazy"
-              style={{
-                position: 'absolute',
-                width: '100%',
-                height: '100%',
-                top: 0,
-                left: 0,
-                border: 'none',
-                padding: 0,
-                margin: 0,
-              }}
-              src="https://www.canva.com/design/DAGrIPUXkrk/yY2jtrjiQkJ-okxa6ZVmjg/watch?embed"
-              allowFullScreen
-              allow="fullscreen"
-            />
-          </div>
-          <div
-            style={{
-              position: 'relative',
-              width: '100%',
-              height: 0,
-              paddingTop: '56.25%',
-              paddingBottom: 0,
-              boxShadow: '0 2px 8px 0 rgba(63,69,81,0.16)',
-              marginTop: '1.6em',
-              marginBottom: '0.9em',
-              overflow: 'hidden',
-              borderRadius: 8,
-              willChange: 'transform',
-            }}
-          >
-            <iframe
-              loading="lazy"
-              style={{
-                position: 'absolute',
-                width: '100%',
-                height: '100%',
-                top: 0,
-                left: 0,
-                border: 'none',
-                padding: 0,
-                margin: 0,
-              }}
-              src="https://www.canva.com/design/DAGrIMdF5DE/_XxrtYqwsW54foOwBnxD-A/watch?embed"
-              allowFullScreen
-              allow="fullscreen"
-            />
-          </div>
           <StepThroughCodeAnimation
             code={[
               'animals = ["cat", "dog", "rabbit"]',

@@ -52,38 +52,6 @@ export default function FunctionBasicsConcept() {
         </Section>
 
         <Section title="How to Write a Function">
-          <div
-            style={{
-              position: 'relative',
-              width: '100%',
-              height: 0,
-              paddingTop: '56.25%',
-              paddingBottom: 0,
-              boxShadow: '0 2px 8px 0 rgba(63,69,81,0.16)',
-              marginTop: '1.6em',
-              marginBottom: '0.9em',
-              overflow: 'hidden',
-              borderRadius: 8,
-              willChange: 'transform'
-            }}
-          >
-            <iframe
-              loading="lazy"
-              style={{
-                position: 'absolute',
-                width: '100%',
-                height: '100%',
-                top: 0,
-                left: 0,
-                border: 'none',
-                padding: 0,
-                margin: 0
-              }}
-              src="https://www.canva.com/design/DAGscnUHEEg/Fspg52MHC_gKtjnFwELo2Q/watch?embed"
-              allowFullScreen
-              allow="fullscreen"
-            />
-          </div>
           <ConceptInfoCard>
             <StepThroughCodeAnimation
               code={basicFunctionCode}
@@ -114,38 +82,6 @@ export default function FunctionBasicsConcept() {
         </Section>
 
         <Section title="Return Statements">
-          <div
-            style={{
-              position: 'relative',
-              width: '100%',
-              height: 0,
-              paddingTop: '56.25%',
-              paddingBottom: 0,
-              boxShadow: '0 2px 8px 0 rgba(63,69,81,0.16)',
-              marginTop: '1.6em',
-              marginBottom: '0.9em',
-              overflow: 'hidden',
-              borderRadius: 8,
-              willChange: 'transform'
-            }}
-          >
-            <iframe
-              loading="lazy"
-              style={{
-                position: 'absolute',
-                width: '100%',
-                height: '100%',
-                top: 0,
-                left: 0,
-                border: 'none',
-                padding: 0,
-                margin: 0
-              }}
-              src="https://www.canva.com/design/DAGscpNX8I0/Pu7P7XkfDzrXeMITVE6ZSg/watch?embed"
-              allowFullScreen
-              allow="fullscreen"
-            />
-          </div>
           <ConceptInfoCard>
             <Box sx={{ mb: 3 }}>
               <Typography variant="body2" paragraph>
@@ -222,38 +158,6 @@ print(result)    # Prints: 8`}
         </Section>
 
         <Section title="Parameters and Arguments">
-          <div
-            style={{
-              position: 'relative',
-              width: '100%',
-              height: 0,
-              paddingTop: '56.25%',
-              paddingBottom: 0,
-              boxShadow: '0 2px 8px 0 rgba(63,69,81,0.16)',
-              marginTop: '1.6em',
-              marginBottom: '0.9em',
-              overflow: 'hidden',
-              borderRadius: 8,
-              willChange: 'transform'
-            }}
-          >
-            <iframe
-              loading="lazy"
-              style={{
-                position: 'absolute',
-                width: '100%',
-                height: '100%',
-                top: 0,
-                left: 0,
-                border: 'none',
-                padding: 0,
-                margin: 0
-              }}
-              src="https://www.canva.com/design/DAGscgRCtlY/xPXPZYjLgBObw_8fr5DQtA/watch?embed"
-              allowFullScreen
-              allow="fullscreen"
-            />
-          </div>
           <ConceptInfoCard>
             <Box sx={{ mb: 3 }}>
               <Typography variant="body2" paragraph>

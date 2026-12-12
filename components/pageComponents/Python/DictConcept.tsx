@@ -44,38 +44,6 @@ export default function DictConcept() {
     >
       <TableOfContents numbered>
         <Section title="Introduction to Dictionaries">
-          <div
-            style={{
-              position: 'relative',
-              width: '100%',
-              height: 0,
-              paddingTop: '56.25%',
-              paddingBottom: 0,
-              boxShadow: '0 2px 8px 0 rgba(63,69,81,0.16)',
-              marginTop: '1.6em',
-              marginBottom: '0.9em',
-              overflow: 'hidden',
-              borderRadius: 8,
-              willChange: 'transform',
-            }}
-          >
-            <iframe
-              loading="lazy"
-              style={{
-                position: 'absolute',
-                width: '100%',
-                height: '100%',
-                top: 0,
-                left: 0,
-                border: 'none',
-                padding: 0,
-                margin: 0,
-              }}
-              src="https://www.canva.com/design/DAGrHl3dUbY/xlN6Nmo_De5WURKRo4avdg/watch?embed"
-              allowFullScreen
-              allow="fullscreen"
-            ></iframe>
-          </div>
           <Section
             title="Creating a Dictionary"
             subtitle="How to make a dictionary in Python"
@@ -208,38 +176,6 @@ export default function DictConcept() {
         </Section>
 
         <Section title="Updating, Adding, and Removing Items">
-          <div
-            style={{
-              position: 'relative',
-              width: '100%',
-              height: 0,
-              paddingTop: '56.25%',
-              paddingBottom: 0,
-              boxShadow: '0 2px 8px 0 rgba(63,69,81,0.16)',
-              marginTop: '1.6em',
-              marginBottom: '0.9em',
-              overflow: 'hidden',
-              borderRadius: 8,
-              willChange: 'transform',
-            }}
-          >
-            <iframe
-              loading="lazy"
-              style={{
-                position: 'absolute',
-                width: '100%',
-                height: '100%',
-                top: 0,
-                left: 0,
-                border: 'none',
-                padding: 0,
-                margin: 0,
-              }}
-              src="https://www.canva.com/design/DAGrHl6GQ2Y/Xn9Tdf7uFC1mpGVfZkCLIw/watch?embed"
-              allowFullScreen
-              allow="fullscreen"
-            ></iframe>
-          </div>
           <Section
             title="Updating Values in a Dictionary"
             subtitle="How to change a value in a dictionary"
