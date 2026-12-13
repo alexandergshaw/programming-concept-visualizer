@@ -599,11 +599,56 @@ export const javaNavItems: SidebarItem[] = [
   { label: 'Files', value: 'files' },
   { label: 'Debugging and Tests', value: 'debugging' },
   { label: 'SQL and Data Modeling', value: 'sql' },
-  { label: 'Persistent Loans', value: 'persistence' },
+  { label: 'Database Persistence', value: 'persistence' },
   { label: 'Events and Controls', value: 'events' },
   { label: 'Accessible Interfaces', value: 'accessibility' },
   { label: 'Queues and Waitlists', value: 'queues' },
   { label: 'Usage Charts', value: 'rates' },
   { label: 'Integration and Review', value: 'integration' },
   { label: 'Scenario Testing and Release', value: 'release' },
+];
+
+export const apiNavItems: SidebarItem[] = [
+  {
+    "value": "request",
+    "label": "HTTP Requests and Responses"
+  },
+  {
+    "value": "json",
+    "label": "JSON Objects and Arrays"
+  },
+  {
+    "value": "status",
+    "label": "Status Codes and Validation"
+  },
+  {
+    "value": "pagination",
+    "label": "Filtering and Pagination"
+  },
+  {
+    "value": "methods",
+    "label": "GET, POST and Duplicate Requests"
+  }
+];
+export const scienceNavItems: SidebarItem[] = [
+  {
+    "value": "clean",
+    "label": "Cleaning Missing Values"
+  },
+  {
+    "value": "summary",
+    "label": "Mean, Median and Outliers"
+  },
+  {
+    "value": "filter",
+    "label": "Filtering and Sorting"
+  },
+  {
+    "value": "groups",
+    "label": "Grouping and Counting"
+  },
+  {
+    "value": "compare",
+    "label": "Rates and Sample Sizes"
+  }
 ];

@@ -55,51 +55,51 @@ print(report)`,
   },
   'comprehensions-sorting': {
     title: 'Filter and Sort a List of Records',
-    description: 'Use a list comprehension to keep unfinished tickets, give sorted a short lambda as its sort key, and see how ties stay in order.',
-    code: `tickets = [("Ana", 2), ("Jin", 1), ("Maya", 2), ("Ivo", 0)]
-active = [(name, hours) for name, hours in tickets if hours > 0]
-ranked = sorted(active, key=lambda ticket: ticket[1])
-work_order = [name for name, hours in ranked]
-print(work_order)`,
+    description: 'Use a list comprehension to keep positive race times, give sorted a short lambda as its sort key, and see how ties stay in order.',
+    code: `records = [("Ana", 2), ("Jin", 1), ("Maya", 2), ("Ivo", 0)]
+active = [(name, hours) for name, hours in records if hours > 0]
+ranked = sorted(active, key=lambda record: record[1])
+finish_order = [name for name, hours in ranked]
+print(finish_order)`,
     steps: [
       {
         line: 1,
         title: 'Read the Records',
-        explanation: 'Each ticket holds two values: a name and the number of hours remaining. In a ticket, [0] accesses the name and [1] accesses the hours.',
-        state: [['tickets', "[('Ana', 2), ('Jin', 1), ('Maya', 2), ('Ivo', 0)]"]],
+        explanation: 'Each record holds two values: a name and the number of hours elapsed. In a record, [0] accesses the name and [1] accesses the hours.',
+        state: [['records', "[('Ana', 2), ('Jin', 1), ('Maya', 2), ('Ivo', 0)]"]],
         output: '',
       },
       {
         line: 2,
-        title: 'Keep Unfinished Tickets',
-        explanation: 'The if clause keeps a ticket only when its hours are greater than zero. Ivo’s ticket is skipped, and the remaining tickets stay in their original order.',
+        title: 'Keep Positive Times',
+        explanation: 'The if clause keeps a record only when its hours are greater than zero. Ivo’s record is skipped, and the remaining records stay in their original order.',
         state: [['active', "[('Ana', 2), ('Jin', 1), ('Maya', 2)]"]],
         output: '',
       },
       {
         line: 3,
         title: 'Sort by Hours',
-        explanation: 'The lambda is a one-expression function that returns each ticket’s hours. Jin moves to the front. Ana stays ahead of Maya because Python preserves the input order when two sort keys are equal.',
+        explanation: 'The lambda is a one-expression function that returns each record’s hours. Jin moves to the front. Ana stays ahead of Maya because Python preserves the input order when two sort keys are equal.',
         state: [['Keys Before Sorting', '[2, 1, 2]'], ['ranked', "[('Jin', 1), ('Ana', 2), ('Maya', 2)]"]],
         output: '',
       },
       {
         line: 4,
         title: 'Keep Only the Names',
-        explanation: 'This comprehension reads each sorted pair and puts its name in the new list. There is no if clause because every ranked ticket is included.',
-        state: [['work_order', "['Jin', 'Ana', 'Maya']"]],
+        explanation: 'This comprehension reads each sorted pair and puts its name in the new list. There is no if clause because every ranked record is included.',
+        state: [['finish_order', "['Jin', 'Ana', 'Maya']"]],
         output: '',
       },
       {
         line: 5,
         title: 'Display the Work Order',
-        explanation: 'The terminal shows the names from shortest remaining time to longest. The original tickets list still includes Ivo in its original place.',
-        state: [['work_order', "['Jin', 'Ana', 'Maya']"]],
+        explanation: 'The terminal shows the names from shortest time to longest. The original records list still includes Ivo in its original place.',
+        state: [['finish_order', "['Jin', 'Ana', 'Maya']"]],
         output: "['Jin', 'Ana', 'Maya']",
       },
     ],
     challenge: {
-      question: 'If Ivo’s remaining hours change from 0 to 1, in what order will the names print?',
+      question: 'If Ivo’s hours change from 0 to 1, in what order will the names print?',
       answer: 'Jin, Ivo, Ana, Maya. Ivo passes the filter and ties with Jin at 1 hour. Jin was earlier in the original list, so Jin comes first.',
     },
   },

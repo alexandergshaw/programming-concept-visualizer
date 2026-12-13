@@ -10,44 +10,54 @@ import { examples } from './examples';
 
 function Example({ lesson }: { lesson: typeof examples[number] }) {
   const theme = useTheme();
-  const [run, setRun] = useState(0);
-  const [step, setStep] = useState(0);
-  const path = lesson.runs[run];
-  const order = String(examples.indexOf(lesson) + 1).padStart(2, '0');
-  return <article style={{maxWidth: 840, margin: '0 auto', padding: '0 1rem 4rem', lineHeight: 1.65}}>
-    <h1>{lesson.title}</h1>
-    <p>{lesson.problem}</p>
-    <p><a href={'/examples/gear-desk.html#order-' + order} target="_blank" rel="noopener noreferrer">Riptide Research · Open Work Order {order}</a></p>
+  const [step,setStep] = useState(-1);
+  const [choice,setChoice] = useState<number | null>(null);
+  const [hint,setHint] = useState(false);
+  const index = examples.indexOf(lesson);
+  const next = examples[index+1];
+  const accent = theme.palette.primary.main;
+  const edge = '1px solid '+theme.palette.divider;
+  return <article style={{maxWidth:820,margin:'0 auto',padding:'1rem clamp(.8rem,3vw,2rem) 4rem',lineHeight:1.65,overflowWrap:'anywhere'}}>
+    <small style={{letterSpacing:'0.1em',fontWeight:700}}>JAVA · {index+1} OF {examples.length}</small>
+    <h1 style={{fontSize:'clamp(1.65rem,4vw,2.5rem)',lineHeight:1.2,marginBlock:12,fontWeight:700}}>{lesson.title}</h1>
+    <p style={{fontSize:'1.18rem'}}>{lesson.question}</p>
     <Section title="How It Works" fragmentId="how-it-works">
       <p>{lesson.explanation}</p>
-      <pre style={{whiteSpace:'pre-wrap', overflowWrap:'anywhere', background:theme.palette.action.hover, color:theme.palette.text.primary, padding:'1rem', borderRadius:8}}><code>{lesson.code}</code></pre>
+      <p style={{marginBlock:12}}><strong>Before you trace</strong> · Read the snippet and write down the first value you expect to change. {index===8||index===9?'This example uses SQLite.':'The snippet focuses on one idea. Imports and surrounding class or method setup are omitted.'}</p>
     </Section>
     <Section title="Interactive Example" fragmentId="interactive-example">
-      <p>Choose a case. Predict what changes before advancing one step at a time.</p>
-      <Stack direction="row" gap={1} flexWrap="wrap">
-        {lesson.runs.map((r,i)=><Button key={i} variant={i===run?'contained':'outlined'} aria-pressed={i===run} onClick={()=>{setRun(i); setStep(0)}}>{r[0]}</Button>)}
-      </Stack>
-      <ol style={{paddingLeft:'1.6em'}} aria-live="polite">
-        {path.slice(0,step+1).map((value,index)=><li key={index} aria-current={index===step?'step':undefined} style={{padding:'0.65rem',borderLeft:'4px solid '+(index===step?theme.palette.primary.main:theme.palette.divider),marginBlock:6,fontWeight:index===step?700:400}}>{value}</li>)}
-      </ol>
-      {lesson.id==='rates' && step===path.length-1 && <meter style={{width:'100%',height:36}} aria-label="Share of total" min={0} max={100} value={run===0?50:40}/>}
-      <Stack direction="row" gap={1} flexWrap="wrap">
-        <Button variant="outlined" disabled={!step} onClick={()=>setStep(step-1)}>Back</Button>
-        <Button variant="contained" onClick={()=>setStep(step===path.length-1?0:step+1)}>{step===path.length-1?'Start Over':'Next Step'}</Button>
+      <pre style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere',background:'#102740',color:'#edf8ff',padding:'1.15rem',borderRadius:12,fontSize:'1rem',marginBlock:12}}><code>{lesson.code}</code></pre>
+      <div style={{display:'flex',gap:6,marginBlock:14}} aria-hidden>{lesson.steps.map((_,i)=><span key={i} style={{height:5,borderRadius:6,flex:1,background:i<=step?accent:theme.palette.divider}}/>)}</div>
+      <div aria-live="polite">
+        {step<0 && <p>Predict the first step, then select <b>Reveal Step 1</b>. After each step, pause and predict what comes next.</p>}
+        {lesson.steps.slice(0,step+1).map(([state,note],i)=><div key={i} style={{padding:14,border:edge,borderLeft:'5px solid '+(i===step?accent:theme.palette.divider),borderRadius:8,marginBottom:10}}><small>STEP {i+1} OF 3</small><div><code style={{fontSize:'1.03rem',fontWeight:700}}>{state}</code></div><p>{note}</p>
+        {lesson.id==='rates'&&i<2&&<meter aria-label={state} min={0} max={100} value={i?40:50} style={{width:'100%',height:28}}/>}</div>)}
+      </div>
+      <Stack direction="row" gap={1} flexWrap="wrap" my={2}>
+        <Button variant="outlined" disabled={step<0} onClick={()=>setStep(step-1)}>Back</Button>
+        <Button variant="contained" onClick={()=>setStep(step===2?-1:step+1)}>{step===2?'Trace Again':'Reveal Step '+(step+2)}</Button>
       </Stack>
     </Section>
     <Section title="Try It Yourself" fragmentId="try-it-yourself">
-      <p>Switch to the other case. Describe the first point where the result changes. Then trace one input of your own on paper.</p>
-      <details><summary>Check a Common Mistake</summary><p>{lesson.pitfall}</p></details>
-      <p><a href={lesson.guide} target="_blank" rel="noopener noreferrer">Read the documentation for {lesson.title}</a></p>
+      <p><strong>{lesson.check}</strong></p>
+      <Stack gap={1} my={2}>{lesson.choices.map((c,i)=><Button variant={choice===i?'contained':'outlined'} key={c} aria-pressed={choice===i} onClick={()=>setChoice(i)} sx={{textTransform:'none',justifyContent:'flex-start',textAlign:'left',padding:1.3}}>{String.fromCharCode(65+i)}. {c}</Button>)}</Stack>
+      <div role="status">{choice!==null&&<p style={{border:edge,padding:14,borderRadius:8}}><strong>{choice===lesson.answer?'Correct. ':'Take another look. '}</strong>{lesson.why} {choice!==lesson.answer&&'Trace the changed input and choose again.'}</p>}</div>
+      <h3 style={{fontWeight:700,marginTop:24}}>Now Change One Thing</h3>
+      <p>{lesson.practice}</p>
+      <Button onClick={()=>setHint(!hint)} aria-expanded={hint}>{hint?'Hide Explanation':'Check My Reasoning'}</Button>
+      {hint&&<p>{lesson.solution}</p>}
+      <hr style={{marginBlock:22,border:0,borderTop:edge}}/>
+      <a href={lesson.guide} target="_blank" rel="noopener noreferrer" style={{textDecoration:'underline'}}>Read the reference for {lesson.title}</a>
+      {next&&<p><a style={{textDecoration:'underline'}} href={'/languages/java?concept='+next.id}>Continue to {next.title} →</a></p>}
     </Section>
   </article>;
 }
 
 export default function JavaPage() {
   const router=useRouter();
-  const id=useSearchParams().get('concept');
-  const lesson=examples.find(x=>x.id===id) ?? examples[0];
+  const params=useSearchParams();
+  const lesson=examples.find(x=>x.id===params.get('concept')) ?? examples[0];
+  if (params.get('embed')==='1') return <Example key={lesson.id} lesson={lesson}/>;
   return <PageWrapper pageTitle="Java" navItems={javaNavItems} defaultOpen={[]} activeValue={lesson.id}
     handleSelect={v=>router.push('/languages/java?concept='+encodeURIComponent(v))}>
     <Example key={lesson.id} lesson={lesson}/>
