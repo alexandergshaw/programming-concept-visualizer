@@ -169,7 +169,9 @@ export default function Sidebar({ title, items, onSelect, defaultOpen = [], acti
       />
       <ul className="js-nav-list" style={{ padding: 0, margin: 0 }}>
         {filteredItems.map((item) => {
-          const isOpen = open.has(item.value);
+          const isOpen = open.has(item.value) || Boolean(searchQuery.trim());
+          const activeLeaf = !item.children && activeValue === item.value;
+          const select = (value: string) => { onSelect?.(value); setMobileOpen(false); };
           return (
             <li
               key={item.value}
@@ -178,8 +180,9 @@ export default function Sidebar({ title, items, onSelect, defaultOpen = [], acti
             >
               <button
                 className={`js-nav-item hoverable ${item.children ? 'js-nav-parent' : ''}`}
-                onClick={() => item.children && toggle(item.value)}
-                aria-expanded={isOpen}
+                onClick={() => item.children ? toggle(item.value) : select(item.value)}
+                aria-current={activeLeaf ? 'page' : undefined}
+                aria-expanded={item.children ? isOpen : undefined}
               >
                 <span>{item.label}</span>
                 {item.children && (
@@ -188,12 +191,13 @@ export default function Sidebar({ title, items, onSelect, defaultOpen = [], acti
               </button>
 
               {item.children && (
-                <ul className={`js-sublist ${isOpen ? 'expanded' : 'collapsed'}`} style={{ marginTop: 4 }}>
+                <ul hidden={!isOpen} className={`js-sublist ${isOpen ? 'expanded' : 'collapsed'}`} style={{ marginTop: 4 }}>
                   {item.children.map((sub) => (
                     <li key={sub.value} style={{ marginBottom: "4px", listStyle: "none" }}>
                       <button
                         className={`js-nav-subitem hoverable ${activeValue === sub.value ? 'active' : ''}`}
-                        onClick={() => { onSelect?.(sub.value); setMobileOpen(false); }}
+                        aria-current={activeValue === sub.value ? 'page' : undefined}
+                        onClick={() => select(sub.value)}
                       >
                         {sub.label}
                       </button>

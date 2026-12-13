@@ -1,5 +1,5 @@
-import UnderConstruction from "../../common/UnderConstruction";
+import HtmlPage from '../HtmlPage';
 
 export default function DeployingPage() {
-  return <UnderConstruction />;
+  return <HtmlPage initial="publish" />;
 }

@@ -3,8 +3,10 @@
 import { useRouter } from 'next/navigation';
 import { Box, Typography, Container, InputBase, IconButton, Chip } from '@mui/material';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faJs, faPython, faReact } from '@fortawesome/free-brands-svg-icons';
+import { faJava, faHtml5, faJs, faPython, faReact } from '@fortawesome/free-brands-svg-icons';
 import {
+  faChartColumn,
+  faPlug,
   faGraduationCap,
   faBug,
   faDatabase,
@@ -31,6 +33,10 @@ import { searchConcepts } from '@/components/landing/conceptIndex';
 // Each topic's icon, keyed by the topic id from the shared data module.
 const iconById: Record<string, IconDefinition> = {
   'programming-basics': faGraduationCap,
+  'web-development': faHtml5,
+  java: faJava,
+  apis: faPlug,
+  'data-science': faChartColumn,
   python: faPython,
   javascript: faJs,
   react: faReact,

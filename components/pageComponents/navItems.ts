@@ -652,3 +652,36 @@ export const scienceNavItems: SidebarItem[] = [
     "label": "Rates and Sample Sizes"
   }
 ];
+
+export const webNavItems = [
+  { label: 'Browser and HTML', value: 'structure', children: [
+    { label: 'URLs, HTTP and Rendering', value: 'request' },
+    { label: 'HTML Document and Live Preview', value: 'document' },
+    { label: 'Semantic HTML and Headings', value: 'html' },
+    { label: 'Links and Relative Paths', value: 'paths' },
+  ] },
+  { label: 'CSS and Layout', value: 'styles', children: [
+    { label: 'CSS Box Model', value: 'box-model' },
+    { label: 'CSS Cascade and Specificity', value: 'cascade' },
+    { label: 'Responsive Flexbox and Grid', value: 'responsive' },
+  ] },
+  { label: 'Accessible Design', value: 'design', children: [
+    { label: 'Accessibility, Contrast and Alt Text', value: 'accessibility' },
+    { label: 'Keyboard Focus and ARIA', value: 'keyboard' },
+    { label: 'Gestalt and Visual Hierarchy', value: 'gestalt' },
+    { label: 'Visual Data Encoding', value: 'encoding' },
+  ] },
+  { label: 'Browser JavaScript', value: 'interaction', children: [
+    { label: 'JavaScript Loop Debugging', value: 'trace' },
+    { label: 'DOM Events and Elements', value: 'dom' },
+    { label: 'HTML Forms and Validation', value: 'forms' },
+    { label: 'Fetch, JSON and Errors', value: 'fetch' },
+  ] },
+  { label: 'Review and Release', value: 'release', children: [
+    { label: 'Peer Review and Retesting', value: 'review' },
+    { label: 'Git Branches and Pull Requests', value: 'git' },
+    { label: 'GitHub Pages Deployment', value: 'publish' },
+  ] },
+] as const satisfies SidebarItem[];
+
+export type WebConcept = (typeof webNavItems)[number]['children'][number]['value'];

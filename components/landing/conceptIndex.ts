@@ -11,6 +11,7 @@ import type { SidebarItem } from '@/components/common/Sidebar';
 import type { TopicCategory } from './topics';
 import { topicNodes } from './topics';
 import {
+  webNavItems,
   programmingBasicsNavItems,
   javaNavItems,
   apiNavItems,
@@ -43,6 +44,7 @@ export interface ConceptEntry {
 
 const navByTopic: Record<string, SidebarItem[]> = {
   'programming-basics': programmingBasicsNavItems,
+  'web-development': webNavItems,
   java: javaNavItems,
   apis: apiNavItems,
   'data-science': scienceNavItems,

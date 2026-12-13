@@ -32,6 +32,7 @@ export interface TopicLink {
 }
 
 export const topicNodes: TopicNode[] = [
+  { id: 'web-development', label: 'Web Development', type: 'HTML, CSS and JavaScript', route: '/languages/html', category: 'web' },
   { id: 'apis', label: 'APIs', type: 'HTTP and JSON', route: '/skills/apis', category: 'web' },
   { id: 'data-science', label: 'Data Science', type: 'Analysis and Interpretation', route: '/skills/data-science', category: 'data' },
   { id: 'programming-basics', label: 'Programming Basics', type: 'Fundamentals', route: '/skills/programming-basics', category: 'foundation' },
@@ -48,6 +49,7 @@ export const topicNodes: TopicNode[] = [
 ];
 
 export const topicLinks: TopicLink[] = [
+  ...['apis', 'javascript', 'website-management', 'react'].map(target => ({ source: 'web-development', target })),
   { source: 'apis', target: 'java' },
   { source: 'apis', target: 'python' },
   { source: 'data-science', target: 'python' },
