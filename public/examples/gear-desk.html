@@ -4,7 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<title>Glass Canyon • Expedition Control | Riptide Research</title>
+<title>Glass Canyon Survey | Riptide Research</title>
+<link rel="icon" type="image/svg+xml" sizes="any" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9Ii0yIC00IDUyIDUyIiBmaWxsPSJub25lIiBzdHJva2U9IiM2NGVhZDIiIHN0cm9rZS13aWR0aD0iMy40IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxyZWN0IHg9Ii0yIiB5PSItNCIgd2lkdGg9IjUyIiBoZWlnaHQ9IjUyIiByeD0iMTIiIGZpbGw9IiMwNjFiMmQiIHN0cm9rZT0ibm9uZSIvPjxwYXRoIGQ9Ik0zIDMzYzgtMTUgMTItMSAyMC0xN3MxMiA2IDIxIDZNNCAzOWM4LTE1IDEzLTEgMjEtMTZzMTAgNiAxOCA1TTMgMjZjOC0xNCAxMi0yIDE4LTE2czExIDQgMjEgNSIvPjxjaXJjbGUgY3g9IjkiIGN5PSIxMCIgcj0iNCIgZmlsbD0iI2ZmZDQ4MCIgc3Ryb2tlPSJub25lIi8+PC9zdmc+">
 <style>
 :root {
   color-scheme:dark; --bg:#061320; --panel:#0b1e2e; --line:#223b4e; --label:#a7bfce;
@@ -189,6 +190,42 @@ footer a{color:#c4e4ee}
 }
 @media(max-width:355px){.clock{display:none}nav a{font-size:.72rem}.meta{gap:4px}.stations button{font-size:.8rem}.signature{font-size:.7rem}#notes{flex-wrap:wrap}#notes input{flex-basis:100%}}
 @media(prefers-reduced-motion:no-preference){button,summary,nav a{transition:background .14s,color .14s,border-color .14s}.track div{transition:width .25s}}
+.hero p{max-width:57%;font-size:1.02rem;line-height:1.48;text-wrap:pretty}
+.hero .mission-actions{display:flex;align-items:center;flex-wrap:wrap;gap:10px 18px;margin:18px 0 0}
+.mission-actions a{font-size:.92rem;font-weight:680;min-height:42px;display:inline-flex;align-items:center;gap:10px}
+#next-task{background:var(--mint);border-radius:7px;padding:10px 16px;color:#042530;text-decoration:none}
+#next-task:hover{background:#adfff1}
+#next-task:after{content:"→";font-size:1.15rem;line-height:1}
+#plan-count{color:#d1e7ed;font-size:.82rem;background:#071827b5;border-radius:5px;padding:5px 8px}
+.hero .signature{margin-top:14px}
+.stations button .stage{color:#fcd492;font-size:.78rem;margin-top:6px;white-space:normal;font-family:inherit}
+.stations button .done{color:var(--mint)}
+#continue{display:inline-flex;font-size:.93rem;align-items:center;font-weight:620;min-height:42px}
+#record,#records{margin:10px 0}
+#fields{display:grid;gap:6px;min-width:0;padding:0;border:0;margin:0}
+#fields:disabled{opacity:.68}
+#fields input,#fields select{display:block;min-width:0;width:100%}
+#fields label{margin:6px 0 3px}
+#fields>.row{margin-top:7px}
+.readings{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.readings>div{min-width:0}
+.record-label{margin:17px 0 4px}
+#record-help{font-size:.92rem;line-height:1.45}
+.record-feedback{color:var(--mint);font-size:.91rem;overflow-wrap:anywhere}
+.record-feedback.warn{color:var(--gold)}
+.sample-head{border-top:1px solid var(--line);padding-top:15px;margin-top:15px}
+#records{list-style:none;max-height:235px;overflow:auto;padding:0}
+#records li{border-top:1px solid var(--line);padding:9px 0;font-size:.9rem;overflow-wrap:anywhere}
+#records li b{font-weight:580;color:#c5ebfc}
+#records time{font-size:.77rem;color:var(--label)}
+#records li p{margin-top:4px}
+#comparison:not(:empty){background:#0c343c;padding:10px 12px;border-radius:5px;margin-top:10px;color:#d2f5f1}
+#comparison strong{display:block;margin-bottom:3px;color:var(--mint)}
+#continue:focus-visible{outline-offset:1px}
+#gear-desk .brief{min-height:0}
+@media(max-width:1060px){nav{gap:12px}nav a{font-size:.86rem}.clock{display:none}}
+@media(max-width:775px){.hero p{max-width:100%;font-size:.93rem}.hero{padding-top:34px}.hero .mission-actions{gap:6px 10px;margin-top:12px}.hero .signature{margin-top:9px}.clock{display:block}nav{gap:3px}nav a{font-size:clamp(.72rem,2.8vw,.94rem);padding-inline:0}.stations button .stage{font-size:.72rem}}
+@media(max-width:380px){.clock{display:none}nav a{font-size:.69rem}.hero h1{font-size:1.95rem}.hero .signature{font-size:.69rem}.stations button .stage{font-size:.68rem}}
 </style>
 </head>
 <body id="control">
@@ -199,6 +236,7 @@ footer a{color:#c4e4ee}
       <a href="#control" aria-current="location">Overview</a>
       <a href="#java-lab">Java Lab</a>
       <a href="#gear-desk">Gear Desk</a>
+      <a href="#observations">Field Data</a>
       <a href="#watch-log">Watch Log</a>
     </nav>
     <span class="clock"><time id="clock" aria-label="Ship time in UTC"></time> UTC</span>
@@ -208,8 +246,9 @@ footer a{color:#c4e4ee}
   <section class="hero" aria-labelledby="mission">
     <img src="hadal-ridge.webp" alt="A yellow remotely operated vehicle surveys the walls of a deep ocean canyon">
     <div class="kicker">Expedition Control &nbsp;/&nbsp; RR-07</div>
-    <h1 id="mission">Glass Canyon</h1>
-    <p>Map the canyon rim, measure the temperature gradient along the wall, and photograph the sediment fan at the base.</p>
+    <h1 id="mission">Glass Canyon Survey</h1>
+    <p>How does the seafloor change from the rim to the basin? Use Gear Desk to assign Kestrel’s cameras and sensor. Log seafloor photos at the rim and basin, and record water temperatures down the canyon wall.</p>
+    <div class="mission-actions"><a href="#gear-desk" id="next-task">Open Gear Desk</a><span id="plan-count"></span></div>
     <div class="signature"><span>North Pacific</span><span>R/V Meridian</span><span>ROV Kestrel</span></div>
     <div class="view-tag">SURVEY TRANSECT &nbsp; A–A′</div>
   </section>
@@ -254,10 +293,40 @@ footer a{color:#c4e4ee}
         </div>
         <output id="result" aria-live="polite"></output>
         <button id="queueButton" hidden>Join Queue</button>
+        <a id="continue" href="#observations">View Survey Records →</a>
         <div class="bars" aria-label="Instrument utilization">
           <div class="rate"><span>Cameras</span><div class="track"><div id="cbar"></div></div><span class="mono" id="cval"></span></div>
           <div class="rate"><span>Sensor kits</span><div class="track"><div id="kbar"></div></div><span class="mono" id="kval"></span></div>
         </div>
+      </section>
+      <section class="panel pad" id="observations" tabindex="-1" aria-labelledby="record-title">
+        <div class="row">
+          <h2 id="record-title" class="with-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h4l2-2h6l2 2h4v15H3z"/><circle cx="12" cy="12" r="4"/></svg>Field Observations</h2>
+          <span class="count" id="ob-count"></span>
+        </div>
+        <div class="row record-label"><h3 id="obs-station"></h3><span class="legend" id="obs-unit"></span></div>
+        <p id="record-help" class="muted small"></p>
+        <form id="record">
+          <fieldset id="fields">
+            <legend class="sr">Observation for the selected survey station</legend>
+            <div id="photo-field">
+              <label for="frame-ref">Camera Frame ID</label>
+              <input id="frame-ref" autocomplete="off" maxlength="48" placeholder="KST-0042" required>
+            </div>
+            <div class="readings" id="water-fields" hidden>
+              <div><label for="water-depth">Depth (m)</label><select id="water-depth"><option value="840">840</option><option value="1500">1,500</option><option value="2180">2,180</option></select></div>
+              <div><label for="temp">Temperature (°C)</label><input id="temp" type="number" step="any" required min="-3" max="50" placeholder="4.6"></div>
+            </div>
+            <label for="ob-note" id="note-label">Seafloor Description</label>
+            <input id="ob-note" maxlength="240" autocomplete="off" required>
+            <div class="row"><button class="primary" type="submit">Log Observation</button><span class="small muted" id="source-clock">Timestamped in UTC</span></div>
+          </fieldset>
+        </form>
+        <div class="record-feedback" id="ob-feedback" role="status"></div>
+        <div class="row sample-head"><h3>Survey Records</h3><button id="field-export" class="subtle">Export Observations CSV</button></div>
+        <div id="comparison" class="small"></div>
+        <ol id="records" aria-label="Survey records, newest first" tabindex="0"></ol>
+        <p class="small muted" id="field-storage"></p>
       </section>
       <section class="panel pad" aria-labelledby="survey-title">
         <div class="row"><h2 id="survey-title">Survey Transect</h2><span class="legend" id="depth"></span></div>
@@ -323,8 +392,8 @@ function readState(){
     db=candidate;
   }catch{persistent=false}
 }
-function logEntry(type,detail,instrument='',station=index){
-  db.log.unshift({station,time:Date.now(),instrument,type,detail});
+function logEntry(type,detail,instrument='',station=index,observation=null){
+  db.log.unshift({station,time:Date.now(),instrument,type,detail,observation});
   if(persistent){
     try{localStorage.setItem(stateKey,JSON.stringify(db))}
     catch{persistent=false}
@@ -390,6 +459,7 @@ function draw(message,warning=false){
     unit.append(button,description,item('span',loan?(late?'Overdue':'In use'):line.length?'Reserved':'Available','state '+(late?'late':loan||line.length?'out':'')));
     inventory.append(unit);
   }
+  renderSurvey();
   const queueBtn=el('queueButton');
   queueBtn.hidden=held?held.station===index:!q.length;
   queueBtn.textContent=q.includes(index)?'Cancel '+s.name+' Request':'Join Queue for '+k;
@@ -399,13 +469,16 @@ function draw(message,warning=false){
   else show(k+' available for '+s.name+' · '+term(k)+'-day checkout');
 }
 function selectStation(n){
+  holdDraft();
   index=n;
+  changeForm(n);
   el('code').value=stations[n].unit;
   draw();
 }
 for(const [n,s] of stations.entries()){
   const b=item('button',pad(n+1)+' '+s.name);
   b.append(item('small',s.depth.toLocaleString('en-US')+' m'));
+  b.append(item('small','','stage'));
   b.onclick=()=>selectStation(n);
   el('stations').append(b);
 }
@@ -442,6 +515,7 @@ function act(action){
     q.push(index);type='Queued';msg=k+' requested by '+where(index)+' · Position '+q.length;
   }else{draw();return}
   logEntry(type,msg,k,station);
+  if(k===stations[index].unit)fieldStatus('');
   draw(type+' · '+msg,type==='Blocked');
 }
 el('borrow').onclick=()=>act('out');
@@ -457,17 +531,135 @@ el('notes').onsubmit=event=>{
   field.focus();
   el('log').scrollTop=0;
 };
+const samples=()=>db.log.filter(e=>e.type==='Survey'&&e.observation&&Number.isFinite(e.observation.depth));
+const stops=[840,1500,2180];
+const drafts=stations.map(()=>({frame:'',temp:'',depth:'840',note:''}));
+function fieldStatus(text,warning=false){
+  el('ob-feedback').textContent=text;
+  el('ob-feedback').className='record-feedback'+(warning?' warn':'');
+}
+function changeForm(n){
+  const d=drafts[n];
+  el('frame-ref').value=d.frame;
+  el('temp').value=d.temp;
+  el('water-depth').value=d.depth;
+  el('ob-note').value=d.note;
+  fieldStatus('');
+}
+function holdDraft(){
+  drafts[index]={frame:el('frame-ref').value,temp:el('temp').value,depth:el('water-depth').value,note:el('ob-note').value};
+}
+function renderSurvey(){
+  const log=samples(),s=stations[index],wall=index===1,assigned=db.loans[s.unit]?.station===index;
+  const temps=new Map();
+  for(const e of log){
+    const {depth,temp}=e.observation;
+    if(e.station===1&&stops.includes(depth)&&Number.isFinite(temp)&&!temps.has(depth))temps.set(depth,temp);
+  }
+  const have=stations.map((_,i)=>i===1?temps.size:log.filter(e=>e.station===i).length);
+  const goals=[1,3,1];
+  const complete=have.map((n,i)=>n>=goals[i]);
+  const count=complete.filter(Boolean).length;
+  const next=complete.findIndex(done=>!done);
+  const task=el('next-task');
+  const outstanding=stations.findIndex((site,i)=>complete[i]&&db.loans[site.unit]?.station===i);
+  const active=assigned&&!complete[index]?index:outstanding!==-1?outstanding:next;
+  if(active===-1){
+    task.textContent='Review Survey Records';
+    task.href='#observations';
+    task.onclick=null;
+  }else{
+    const site=stations[active],recording=!complete[active]&&db.loans[site.unit]?.station===active;
+    task.textContent=complete[active]?'Return '+site.unit+' to Gear Desk':recording?'Log '+site.name+' Observation':'Check Out '+site.unit+' for '+site.name;
+    task.href=recording?'#observations':'#gear-desk';
+    task.onclick=()=>{selectStation(active)};
+  }
+  el('plan-count').textContent=count+' of 3 stations sampled';
+  [...el('stations').children].forEach((b,i)=>{
+    const stage=b.querySelector('.stage');
+    stage.textContent=i===1?Math.min(have[i],3)+'/3 depths':complete[i]?'Frame logged':'Photo needed';
+    stage.className='stage'+(complete[i]?' done':'');
+  });
+  el('continue').textContent=assigned?'Record '+(wall?'Water Temperature':'a Frame ID')+' →':'View Survey Records →';
+  el('obs-station').textContent=s.name+(wall?' · Water Profile':' · '+s.depth.toLocaleString('en-US')+' m');
+  el('obs-unit').textContent=s.unit+' · '+gear[s.unit];
+  el('fields').disabled=!assigned;
+  el('photo-field').hidden=wall;
+  el('frame-ref').disabled=wall;
+  el('water-fields').hidden=!wall;
+  el('water-depth').disabled=!wall;
+  el('temp').disabled=!wall;
+  el('ob-note').required=!wall;
+  el('note-label').textContent=wall?'Sensor Note (Optional)':'Seafloor Description';
+  el('ob-note').placeholder=wall?'Conditions or instrument issues':index===0?'Describe the rock edge or sediment cover':'Describe the sediment fan and channel edges';
+  el('record-help').textContent=assigned?(wall?'Take one reading at each of the three depths. The latest reading at each depth is used for comparison.':'Enter the frame ID from Kestrel’s camera feed and describe what you see. Image files stay in the vehicle archive.'):'Check out '+s.unit+' for '+s.name+' at Gear Desk to record '+(wall?'temperature readings.':'a camera frame.');
+  el('ob-count').textContent=log.length+(log.length===1?' record':' records');
+  el('field-export').disabled=!log.length;
+  const diff=el('comparison');
+  diff.replaceChildren();
+  if(temps.size){
+    diff.append(item('strong','Wall Temperature Profile'));
+    diff.append(item('div',stops.map(d=>d.toLocaleString('en-US')+' m · '+(temps.has(d)?temps.get(d)+' °C':'Pending')).join('   /   ')));
+    if(temps.size===3){
+      const delta=temps.get(2180)-temps.get(840);
+      diff.append(item('p','From 840 to 2,180 m, the water '+(delta===0?'stayed at the same temperature.':(delta<0?'cooled':'warmed')+' by '+Math.abs(delta).toFixed(2)+' °C.')));
+    }
+  }
+  const records=el('records');
+  records.replaceChildren();
+  if(!log.length)records.append(item('li','No observations yet. Log a camera frame or a temperature reading to begin.','muted'));
+  for(const e of log.slice(0,100)){
+    const li=item('li',''),row=item('div','','row'),time=item('time',stamp(e.time));
+    time.dateTime=iso(e.time);
+    row.append(item('b',where(e.station)+' · '+e.instrument+' · '+e.observation.depth.toLocaleString('en-US')+' m'),time);
+    li.append(row,item('p',e.detail));
+    records.append(li);
+  }
+  el('field-storage').textContent=(persistent?'Saved on this device.':'Session only. Export before closing.')+' '+(log.length>100?'Latest 100 shown. ':'')+'Export all observations for the next watch.';
+}
+el('record').onsubmit=event=>{
+  event.preventDefault();
+  readState();
+  const site=stations[index],sensor=index===1;
+  if(db.loans[site.unit]?.station!==index){draw();fieldStatus('Check out '+site.unit+' for this station first.',true);return}
+  const frame=sensor?'':el('frame-ref').value.trim(),note=el('ob-note').value.trim();
+  const temp=sensor?el('temp').valueAsNumber:null,depth=sensor?Number(el('water-depth').value):site.depth;
+  if(sensor&&(!Number.isFinite(temp)||temp< -3||temp>50||!stops.includes(depth))){fieldStatus('Select a depth and enter a temperature from −3 to 50 °C.',true);return}
+  if(!sensor&&(!frame||!note)){fieldStatus('Enter the frame ID and a description of the seafloor.',true);return}
+  if(!sensor&&samples().some(e=>e.instrument===site.unit&&String(e.observation.frame).toLowerCase()===frame.toLowerCase())){fieldStatus('This camera frame is already logged. Check the ID before continuing.',true);return}
+  const detail=(sensor?temp+' °C at '+depth+' m':'Frame '+frame)+(note?' · '+note:'');
+  logEntry('Survey',detail,site.unit,index,{depth,temp,frame,note});
+  el('frame-ref').value='';el('temp').value='';el('ob-note').value='';
+  const remaining=sensor?stops.filter(d=>!samples().some(e=>e.station===1&&e.observation.depth===d)):[];
+  if(remaining.length)el('water-depth').value=String(remaining[0]);
+  draw();
+  el('records').scrollTop=0;
+  fieldStatus('Logged for '+site.name+'. '+(remaining.length?'Next reading at '+remaining[0].toLocaleString('en-US')+' m.':'Return '+site.unit+' at Gear Desk when finished.'));
+};
+el('field-export').onclick=()=>{
+  const rows=[['Expedition','UTC','Station','Instrument','Depth (m)','Frame ID','Temperature (C)','Notes']];
+  for(const e of samples().reverse()){
+    const o=e.observation;
+    rows.push(['RR-07',iso(e.time),where(e.station),e.instrument,o.depth,o.frame,o.temp??'',o.note]);
+  }
+  downloadCSV(rows,'Survey Records');
+};
+
 function quote(value){
+  if(typeof value==='number' && Number.isFinite(value))return String(value);
   let v=String(value);
   if(/^[\s\uFEFF]*[=+\-@]/.test(v))v="'"+v;
   return '"'+v.replace(/"/g,'""')+'"';
 }
 el('export').onclick=()=>{
   const rows=[['UTC','Station','Instrument','Event','Details'],...db.log.map(e=>[iso(e.time),where(e.station),e.instrument,e.type,e.detail])];
+  downloadCSV(rows,'Watch Log');
+};
+function downloadCSV(rows,name){
   const csv=rows.map(row=>row.map(quote).join(',')).join('\r\n');
   const link=item('a','');
   link.href=URL.createObjectURL(new Blob(['\uFEFF',csv],{type:'text/csv;charset=utf-8'}));
-  link.download='Riptide Research Watch Log '+iso(Date.now()).slice(0,10)+'.csv';
+  link.download='Riptide Research '+name+' '+iso(Date.now()).slice(0,10)+'.csv';
   link.click();
   setTimeout(()=>URL.revokeObjectURL(link.href),5000);
 };
