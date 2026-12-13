@@ -13,10 +13,11 @@ function Example({ lesson }: { lesson: typeof examples[number] }) {
   const [run, setRun] = useState(0);
   const [step, setStep] = useState(0);
   const path = lesson.runs[run];
+  const order = String(examples.indexOf(lesson) + 1).padStart(2, '0');
   return <article style={{maxWidth: 840, margin: '0 auto', padding: '0 1rem 4rem', lineHeight: 1.65}}>
     <h1>{lesson.title}</h1>
     <p>{lesson.problem}</p>
-    <p><a href="/examples/gear-desk.html" target="_blank" rel="noopener noreferrer">Open Riptide Research · Expedition Control</a></p>
+    <p><a href={'/examples/gear-desk.html#order-' + order} target="_blank" rel="noopener noreferrer">Riptide Research · Open Work Order {order}</a></p>
     <Section title="How It Works" fragmentId="how-it-works">
       <p>{lesson.explanation}</p>
       <pre style={{whiteSpace:'pre-wrap', overflowWrap:'anywhere', background:theme.palette.action.hover, color:theme.palette.text.primary, padding:'1rem', borderRadius:8}}><code>{lesson.code}</code></pre>
