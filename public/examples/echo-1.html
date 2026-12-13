@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Echo-1 | Starlight Systems</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23101b36'/%3E%3Cpath d='M16 2L19 13 30 16 19 19 16 30 13 19 2 16 13 13Z' fill='%23ffba74'/%3E%3C/svg%3E">
+<style>
+:root{color-scheme:dark;--bg:#070e20;--card:#0f1a31;--line:#273852;--text:#f1f6ff;--sub:#a8bad4;--sky:#98cfff;--gold:#ffbd7c;--green:#7fe9ca;--mono:ui-monospace,Consolas,monospace;font:15px/1.5 system-ui,sans-serif;scroll-padding-top:18px}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(#0b1935,#070e20 950px);color:var(--text)}a{color:var(--sky);text-underline-offset:3px}a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.wrap{width:min(1260px,94%);margin:auto}header{border-bottom:1px solid var(--line);background:#091125}header .wrap,.line,.brand,nav,.actions,.stat{display:flex;gap:12px;align-items:center}.line,header .wrap{justify-content:space-between;flex-wrap:wrap}header .wrap{min-height:68px}.brand{font-weight:740;font-size:1.18rem;letter-spacing:-.035em}.brand svg{width:33px}nav{gap:24px}nav a{font-weight:550;font-size:.92rem;text-decoration:none;color:#c6d6eb;padding:12px 0}nav a:hover{color:white;text-decoration:underline}.clock,.mono,time,code{font: .84rem/1.5 var(--mono);font-variant-numeric:tabular-nums}.clock{color:var(--sub)}
+button,input,select,textarea{color:inherit;font:inherit;border-radius:7px;border:1px solid #405675;background:#0a152b;padding:9px 12px;min-height:42px;min-width:0;max-width:100%}input,textarea,select{display:block;width:100%}input::placeholder,textarea::placeholder{color:#9dacc1}button,summary{cursor:pointer}button{font-weight:630;font-size:.9rem;background:#192b48}button:hover{background:#233e64;border-color:var(--sky)}button:disabled{opacity:.53;cursor:default}button.hot{background:var(--gold);border-color:var(--gold);color:#271c1a}button.hot:hover{background:#ffdbb3}button.flat{background:transparent;color:var(--sky);border:0;padding:4px 2px}.actions{flex-wrap:wrap;gap:8px}[hidden]{display:none!important}
+h1,h2,h3,p,ol,ul,pre{margin:0}h1{font-size:clamp(2.7rem,4.9vw,4.6rem);line-height:1;letter-spacing:-.055em;margin:9px 0 14px}h2{font-size:1.38rem;letter-spacing:-.035em;line-height:1.24}h3{font-size:1rem;line-height:1.4}p{color:#c1d0e4;line-height:1.55}.label{display:block;font:650 .73rem/1.45 var(--mono);text-transform:uppercase;letter-spacing:.13em;color:var(--sky)}.hero{position:relative;isolation:isolate;border-radius:18px;overflow:hidden;border:1px solid #324569;margin:20px auto 16px;background:#08142c}.hero .copy{padding:clamp(22px,2.65vw,36px);width:50%;background:linear-gradient(90deg,#09162df0,#08142edb 68%,transparent)}.hero .label{color:var(--gold)}.hero p{max-width:460px;font-size:1.01rem;color:#dae6f5}.orbit{position:absolute;z-index:-1;right:0;top:0;height:100%;width:76%}.stat{gap:7px 13px;flex-wrap:wrap;color:#bccee7;font-size:.8rem;margin-top:18px}.stat span+span{border-left:1px solid #57708c;padding-left:12px}.status{display:inline-flex;align-items:center;gap:7px;color:var(--green);font-weight:600}.status:before{content:'';width:7px;height:7px;background:currentColor;border-radius:50%;box-shadow:0 0 8px currentColor}.tag{position:absolute;bottom:15px;right:23px;letter-spacing:.06em;font:.75rem var(--mono);color:#cdddfa}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}.panel{min-width:0;border:1px solid var(--line);background:var(--card);border-radius:14px;padding:clamp(15px,1.8vw,24px)}.stack{display:grid;gap:16px;min-width:0}.panel>.line:first-child{margin-bottom:13px}.badge{font:.77rem var(--mono);color:var(--green);background:#113539;padding:6px 9px;border-radius:5px;max-width:100%;overflow-wrap:anywhere}.badge.amber{color:var(--gold);background:#372c29}.muted,small,.muted a{font-size:.86rem;color:var(--sub)}.field{margin-top:12px}label{display:block;font-size:.85rem;color:#d6e0f1;margin-bottom:5px}.sourceLine{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}.toolbar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin:10px 0}.toolbar button{min-width:94px}#records{max-height:222px;overflow:auto;padding:3px;display:grid;gap:7px;margin:8px -3px}#records button{display:grid;grid-template-columns:1fr auto;align-items:center;gap:10px;text-align:left;width:100%;font-weight:550;overflow-wrap:anywhere;padding:10px;background:#0a152a}#records button.active{border-color:#7ebef1;background:#172e4b}#records button.active:before{color:var(--sky)}#records b{color:var(--gold);font:600 .93rem var(--mono);text-align:right;max-width:190px}#records small{display:block;font-weight:400;margin-top:3px}.packet{position:relative;background:#081328;border:1px solid #2f4567;border-radius:10px;padding:15px;margin:11px 0 16px}.packet .label{font-size:.69rem}.packet h3{font-size:1.27rem;line-height:1.32;margin:7px 0;overflow-wrap:anywhere}.packet p,.entry p,#feedback,#sourceNote{overflow-wrap:anywhere}.packet p{color:#ffcb97;font:1.03rem/1.5 var(--mono);min-height:1.5em}.track{height:5px;border-radius:9px;background:#273a56;margin:15px 0 7px}.track div{height:100%;background:var(--sky);border-radius:9px}.packet small{font:.76rem var(--mono)}#feedback,.help{color:#c8daf2;font-size:.9rem;margin:13px 0 0;border-left:3px solid #79bdfa;padding-left:10px}#feedback.warn{color:var(--gold);border-color:var(--gold)}.total{color:var(--gold);font: .8rem var(--mono)}
+details{padding-top:10px}summary{font-size:.91rem;font-weight:650;color:var(--sky);padding:6px 2px}pre{white-space:pre-wrap;overflow-wrap:anywhere;font: .83rem/1.55 var(--mono);max-height:240px;overflow:auto;color:#c2e0ff;background:#071126;padding:12px;border-radius:6px;margin-top:8px}#queue{list-style:none;padding:0;max-height:200px;overflow:auto}.entry{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}.entry b{font-size:.92rem}.entry p{font:.8rem var(--mono);margin-top:3px}.entry button{padding:5px 8px;font-size:.8rem}.work{list-style:none;display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:0;margin:12px 0 0}.work li{min-width:0}.work details{border-radius:9px;padding:0;background:#0a1529;border:1px solid #233753}.work summary{padding:12px;display:grid;grid-template-columns:30px 1fr auto;align-items:center;gap:10px;color:var(--text);font-size:.94rem}.work summary:hover{background:#152946;border-radius:9px}.work summary:after{content:'+';color:var(--sky);font:1.2rem var(--mono)}.work details[open] summary:after{content:'−'}.work summary::-webkit-details-marker{display:none}.num{color:var(--sky);font:600 .8rem var(--mono);background:#1b3251;text-align:center;border-radius:6px;padding:8px 0}.work code{display:block;color:#a0cbea;overflow-wrap:anywhere;font-size:.78rem;margin-top:4px}.work .desc{padding:0 16px 15px 52px;font-size:.91rem}.desc a{display:inline-block;padding-top:8px}.work details.used{border-color:#457f7a}.used .num{color:var(--green);background:#123638}.full{margin-top:16px}.kpis{display:flex;gap:18px;flex-wrap:wrap;color:var(--sub);font-size:.87rem}.kpis b{color:white}footer{padding:20px 0 36px;color:var(--sub);font-size:.82rem;display:flex;justify-content:space-between;flex-wrap:wrap;gap:9px}#custom summary{color:var(--gold)}.subgrid{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}.subgrid .field{min-width:0}.subgrid label{font-size:.8rem}.subgrid+div{margin-top:14px}
+#pulses{opacity:.38}.sending #pulses{animation:pulse .72s ease-out 3}.sending #packet-light{animation:travel 1.55s ease-in forwards}@keyframes pulse{0%{opacity:.1}35%{opacity:1}100%{opacity:.14}}@keyframes travel{from{opacity:1;transform:translate(0,0)}90%{opacity:1}to{opacity:0;transform:translate(273px,-82px)}}
+@media(max-width:940px){.clock{display:none}nav{gap:13px}.hero .copy{width:58%}.orbit{right:-6%}.panel{padding:16px}.work summary{gap:7px}#records b{max-width:122px}}
+@media(max-width:770px){.wrap{width:calc(100% - 26px)}header .wrap{gap:0;min-height:0;padding-top:10px}.brand{font-size:1.1rem}.clock{display:block;order:2;font-size:.76rem}nav{order:3;justify-content:space-between;width:100%;gap:4px}nav a{font-size:.83rem} .hero{margin:12px 0}.hero .copy{padding:15px 18px 17px;width:100%;margin-top:142px;background:linear-gradient(transparent,#08142c 21%)}.hero h1{font-size:2.6rem}.hero p{font-size:.94rem}.orbit{width:100%;height:200px;right:0}.stat{font-size:.75rem;gap:6px 9px;margin-top:10px}.stat span+span{padding-left:8px}.tag{display:none}.grid,.work{grid-template-columns:1fr}.work summary{font-size:.93rem}.work .desc{padding-left:16px}.sourceLine button{padding-inline:10px}#records{max-height:184px}.panel h2{font-size:1.25rem}}
+@media(max-width:390px){.clock{display:none}.subgrid{grid-template-columns:1fr}nav a{font-size:.77rem}.sourceLine{grid-template-columns:1fr}#records b{max-width:94px}}
+@media(prefers-reduced-motion:reduce){.sending #pulses,.sending #packet-light{animation:none}}
+</style></head>
+<body>
+<header><div class="wrap"><div class="brand"><svg viewBox="0 0 36 36" aria-hidden="true"><path d="M18 0L21 14 36 18 21 21 18 36 15 21 0 18 15 14Z" fill="#ffbd7c"/><ellipse cx="18" cy="18" rx="19" ry="6" transform="rotate(-37 18 18)" fill="none" stroke="#8acfff" stroke-width="1.5"/></svg>Starlight Systems</div>
+<nav aria-label="Main"><a href="#sources">Earth Feeds</a><a href="#uplink">Transmission</a><a href="#engineering">Engineering</a><a href="#history">Log</a></nav><span class="clock" id="clock"></span></div></header>
+<main class="wrap">
+<section class="hero" id="hero" aria-labelledby="satellite">
+<svg class="orbit" viewBox="0 0 880 304" preserveAspectRatio="xMaxYMid slice" role="img" aria-labelledby="orb-alt"><title id="orb-alt">Echo-1 above Earth with paired blue solar arrays and a beam pointed into deep space.</title>
+<defs>
+<radialGradient id="space" cx=".64" cy=".44" r=".64"><stop stop-color="#1a376a"/><stop offset=".6" stop-color="#0b1c3a"/><stop offset="1" stop-color="#061026"/></radialGradient>
+<radialGradient id="ocean" cx=".49" cy=".49" r=".52"><stop stop-color="#08132b"/><stop offset=".78" stop-color="#102748"/><stop offset=".93" stop-color="#214d8c"/><stop offset=".985" stop-color="#69b9fa"/><stop offset="1" stop-color="#e3f6ff"/></radialGradient>
+<linearGradient id="foil" x1="0" y1="0" x2=".8" y2="1"><stop stop-color="#fff2c6"/><stop offset=".17" stop-color="#eeae5a"/><stop offset=".32" stop-color="#875428"/><stop offset=".54" stop-color="#efb866"/><stop offset=".73" stop-color="#974e28"/><stop offset="1" stop-color="#d7a357"/></linearGradient>
+<linearGradient id="dish"><stop stop-color="#728db3"/><stop offset=".4" stop-color="#dae5ed"/><stop offset=".76" stop-color="#687c9a"/><stop offset="1" stop-color="#e5f4ff"/></linearGradient>
+<linearGradient id="beam"><stop stop-color="#fff2bd"/><stop offset="1" stop-color="#ff9345" stop-opacity=".03"/></linearGradient>
+<pattern id="cells" width="15" height="14" patternUnits="userSpaceOnUse"><rect width="15" height="14" fill="#173f89"/><path d="M0 0H15V14H0Z" fill="none" stroke="#97cdff" stroke-width=".85"/><path d="M5 0V14M10 0V14" stroke="#598edb" stroke-width=".45"/></pattern>
+<filter id="shine" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="6"/></filter>
+<g id="panel"><path d="M-12 24H154" stroke="#94acc4" stroke-width="5"/><rect width="150" height="56" fill="url(#cells)" stroke="#bfd3e2" stroke-width="2"/><path d="M49 0V56M100 0V56" stroke="#d4e1e8" stroke-width="3"/><path d="M0 0H150L0 43Z" fill="#85d8ff" opacity=".16"/></g></defs>
+<path fill="url(#space)" d="M0 0H880V304H0Z"/><g id="stars" fill="#d5eaff"></g>
+<g transform="rotate(-13 510 630)"><circle cx="472" cy="914" r="691" fill="none" stroke="#76c3ff" stroke-width="16" filter="url(#shine)"/><circle cx="472" cy="914" r="692" fill="url(#ocean)"/><g fill="#afdbf4" opacity=".21"><path d="M168 342Q273 248 455 233L492 236 453 244 374 252 333 264 254 291Z"/><path d="M448 259L512 238 566 235 630 249 584 245 557 252 499 255 484 267 451 273 418 275Z"/><path d="M512 303L592 267 647 264 707 276 647 274 622 288 581 286Z"/></g></g>
+<path d="M182 272C407 50 780 46 866 171M367 296Q534 46 785 4" fill="none" stroke="#95b7e5" stroke-dasharray="3 7" opacity=".34"/>
+<g transform="translate(530 145) rotate(-25) skewX(8)"><path d="M-57 0H58" stroke="#b3c4dd" stroke-width="8"/><use href="#panel" x="-196" y="-28"/><use href="#panel" x="46" y="-28"/><path d="M-42 -40H33L47 -23V46H-28L-42 30Z" fill="#15283c" stroke="#a7b8c5" stroke-width="2"/><path d="M-42 -40H33V30H-42Z" fill="url(#foil)" stroke="#ffdfa1" stroke-width="2"/><path d="M33 -40L47 -23V46L33 30Z" fill="#815736"/><path d="M-39 -17H33M-39 9H33M-19 -40V29M13 -40V29" stroke="#754d26" fill="none"/><rect x="-26" y="-23" width="44" height="39" rx="3" fill="url(#dish)"/><circle cx="-4" cy="-4" r="15" fill="#1e3855" stroke="#f0faff" stroke-width="2"/><circle cx="-4" cy="-4" r="7" fill="#88d0ff"/><path d="M-24 42V68M-21 53H-42M9 38V57" fill="none" stroke="#aacde5" stroke-width="2"/></g>
+<g transform="translate(557 137) rotate(-17)"><path d="M-8 6L21 -23 M-8 6L18 27" stroke="#a9b8c7" stroke-width="4"/><path d="M44 -48Q-15 0 44 48" fill="url(#dish)" stroke="#d9f1ff" stroke-width="2"/><ellipse cx="44" cy="0" rx="14" ry="48" fill="#354966" stroke="#eff7ff" stroke-width="2"/><path d="M44 -46L77 0 44 46M43 0H79" stroke="#ddeaf6" stroke-width="2" fill="none"/><rect x="72" y="-4" width="16" height="8" rx="2" fill="#ffda8c"/><path d="M84 0L365 -48V48Z" fill="url(#beam)" opacity=".27"/><path d="M84 0H380" stroke="url(#beam)" stroke-width="5" filter="url(#shine)"/><path d="M84 0H369" stroke="url(#beam)" stroke-width="1.8"/><g id="pulses" fill="none" stroke="#ffd199" stroke-width="2"><path d="M110 -18Q121 0 110 18M136 -28Q154 0 136 28M168 -41Q193 0 168 41M207 -54Q239 0 207 54"/></g></g><circle id="packet-light" cx="637" cy="113" r="4.6" fill="#fff8de"/>
+</svg>
+<div class="copy"><div class="label">Deep Space Relay &nbsp; / &nbsp; Flight Console</div><h1 id="satellite">Echo-1</h1><p id="brief">Build a time capsule of Earth for a distant receiver. Select a record, inspect its message and beam it beyond the solar system.</p><div class="stat"><span class="status" id="state">Standing by</span><span>Earth orbit</span><span>Flight simulation</span></div></div><div class="tag">ECHO-1 &nbsp; / &nbsp; OUTBOUND</div></section>
+<div class="grid"><section id="sources" class="panel">
+<div class="line"><h2>Earth Feeds</h2><span class="badge amber" id="mode">Reference data</span></div>
+<label for="source">Information source</label>
+<div class="sourceLine"><select id="source"><option value="weather">Open-Meteo · Weather</option><option value="quakes">USGS · Earthquakes</option><option value="art">Art Institute of Chicago · Art</option><option value="custom">Connect a custom API</option></select><button id="refresh">Fetch Live Data</button></div>
+<details id="custom" hidden><summary>Connect a JSON Source</summary>
+<p class="muted">Use a public, key-free HTTPS feed that permits browser requests, or paste a public JSON sample. Never paste secrets or personal data. Choose a list and two fields using dot paths.</p>
+<div class="field"><label for="address">Public API URL</label><input type="url" id="address" placeholder="https://…"></div>
+<div class="subgrid"><div class="field"><label for="provider">Source name</label><input id="provider" maxlength="48" placeholder="Museum catalog"></div>
+<div class="field"><label for="listPath">Records path (blank for root)</label><input id="listPath" placeholder="items"></div>
+<div class="field"><label for="titlePath">Title field</label><input id="titlePath" placeholder="name"></div>
+<div class="field"><label for="dataPath">Value field</label><input id="dataPath" placeholder="detail"></div></div>
+<div class="field"><label for="raw">Sample JSON</label><textarea id="raw" rows="3" maxlength="250000" spellcheck="false"></textarea></div>
+<div class="actions"><button id="import">Use Sample</button><button class="flat" id="example">Load Example</button></div></details>
+<p id="sourceNote" class="muted" role="status"></p>
+<div class="field"><label for="search">Find a record</label><input id="search" type="search" placeholder="Search titles and values"></div>
+<div id="records" aria-label="Available records" role="group"></div>
+<div class="line"><small id="found"></small><a class="muted" id="credit" target="_blank" rel="noopener noreferrer">Source documentation ↗</a></div>
+</section>
+<div class="stack"><section id="uplink" class="panel">
+<div class="line"><h2>Transmission</h2><span class="total" id="capacity">240 B limit</span></div>
+<div class="packet"><div class="label" id="origin">Selected record</div><h3 id="title">Select a record</h3><p id="value"></p><div class="track"><div id="bytes"></div></div><div class="line"><small id="format">UTF-8</small><small id="size"></small></div></div>
+<div class="actions"><button id="enqueue">Add to Queue</button><button class="hot" id="send">Transmit Next ↗</button><button id="archive" class="flat">Save Record</button></div>
+<div role="status" id="feedback">Check the message, add it to the queue, then transmit the next packet.</div>
+<details><summary>Inspect Packet and API Response</summary><pre id="inspect"></pre><pre id="trace"></pre></details>
+</section>
+<section class="panel"><div class="line"><h2>Outbound Queue</h2><span class="badge" id="count"></span></div><ol id="queue"></ol><div class="kpis"><span>Sent <b id="sent">0</b></span><span>Dispatched <b id="percent">N/A</b></span></div></section></div></div>
+<section id="engineering" class="panel full"><div class="line"><h2>Engineering Work Orders</h2><span id="build" class="badge"></span></div><p class="muted" id="backend"></p><ol class="work" id="orders"></ol></section>
+<section id="history" class="panel full"><div class="line"><h2>Transmission Log</h2><button id="export">Export CSV</button></div><div id="log"></div></section>
+<section class="panel full"><div class="line"><h2>Saved Records</h2><input type="search" id="lookup" style="width:min(255px,100%)" placeholder="Find saved records" aria-label="Find saved records"></div><div id="vault"></div></section>
+<footer><span>Starlight Systems &nbsp; · &nbsp; Simulated transmission only. No radio hardware is connected.</span><a href="#hero">Back to Flight Console ↑</a></footer>
+</main>
+<script>
+'use strict';
+
+const $=id=>document.getElementById(id);
+const node=(tag,str='',cls='')=>{const x=document.createElement(tag);x.textContent=str;if(cls)x.className=cls;return x};
+const show=(msg,warn=false)=>{$('feedback').textContent=msg;$('feedback').className=warn?'warn':''};
+const pad=n=>String(n).padStart(2,'0');
+const clock=()=>{$('clock').textContent=new Date().toISOString().slice(11,19)+' UTC'};
+clock();setInterval(clock,1000);
+for(let i=1;i<150;i++){
+ const c=document.createElementNS("http://www.w3.org/2000/svg","circle");
+ for(const [k,v] of Object.entries({cx:(i*391.41)%880,cy:(i*i*3.941)%304,r:i%14===0?1.5:.75,opacity:(i%9+2)/12}))c.setAttribute(k,v);
+ $('stars').append(c)
+}
+const orders=[["Mission Identity","GET /mission","Supply the satellite name and the purpose of its broadcast. The heading and mission brief use these two fields.","java-git"],["Source Profile","GET /source","Describe the chosen provider as a Java object. Display the name in Earth Feeds and keep the provider URL in configuration.","objects"],["Validate a Signal","POST /validate","Check the source, title and value before packaging. A missing field needs a clear reason and a 400 response.","validation"],["List Earth Signals","GET /signals","Map a saved API response into records. Remove exact duplicates and preserve the provider’s order.","collections"],["Build a Packet","POST /packets/preview","Format one signal as an outbound message. Use a base formatter and override it to include an observation time when available.","inheritance"],["Refresh the Feed","POST /source/refresh","Use a provider interface to switch between the chosen public API and the local fixture. Keep the previous records if the service fails.","interfaces"],["Export the Flight Log","GET /archive.csv","Write the transmission history as a UTF-8 CSV. Reopen it and check that names, commas and units survived.","files"],["Check Packet Size","GET /diagnostics?bytes=240","Accept 1 to 240 UTF-8 bytes. Reproduce the boundary failure and verify that 241 is rejected.","debugging"],["Find Saved Records","GET /archive?q=storm","Return matching titles from the archive with a parameterized query and a stable order.","sql"],["Save a Record","POST /archive","Store a selected reading in SQLite. Saving the same record twice should leave one row after restart.","persistence"],["Select a Record","POST /selection","Connect a Swing button and the web selector to the same route. Show the returned title after a click.","events"],["Search by Keyboard","GET /signals/search?q=wind","Search titles and values without regard to case. Test typing, pasting, clearing and the no-match state in Swing and on the web.","accessibility"],["Manage the Uplink Queue","GET + POST /queue","Put packets in arrival order. Reject a duplicate waiting packet without changing the first position.","queues"],["Measure Dispatch Progress","GET /summary","Use the sent and queued counts to compute the percentage already transmitted. No packets means the rate is unknown.","rates"],["Dispatch One Packet","POST /transmit","Check the head of the queue and issue one UTC receipt. A stale or repeated request must not transmit the next packet.","integration"],["Replay the Mission","GET /log","Return most recent transmissions first. Demonstrate the route from a real source record through the beam animation to a matching receipt.","release"]];
+const java=false;
+const demo={
+ weather:{name:'Open-Meteo',docs:'https://open-meteo.com/en/docs',url:'https://api.open-meteo.com/v1/forecast?latitude=41.87,64.15,-33.87&longitude=-103.66,-21.94,151.21&current=temperature_2m,wind_speed_10m&timezone=UTC',sample:[['Scottsbluff, Nebraska','6.3 °C · wind 16 km/h'],['Reykjavík, Iceland','−1.7 °C · wind 23 km/h'],['Sydney, Australia','24.8 °C · wind 12 km/h']],map:json=>json.map((o,i)=>[demo.weather.sample[i][0],o.current.temperature_2m+' °C · wind '+o.current.wind_speed_10m+' km/h',o.current.time+'Z'])},
+ quakes:{name:'USGS',docs:'https://earthquake.usgs.gov/earthquakes/feed/v1.0/geojson.php',url:'https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/2.5_day.geojson',sample:[['South Pacific Ocean','Magnitude 4.2'],['Gulf of Alaska','Magnitude 3.7'],['Northern California','Magnitude 2.9']],map:json=>json.features.filter(f=>f.properties.place&&Number.isFinite(f.properties.mag)).map(f=>[f.properties.place,'Magnitude '+f.properties.mag,new Date(f.properties.time).toISOString()])},
+ art:{name:'Art Institute of Chicago',docs:'https://api.artic.edu/docs/',url:'https://api.artic.edu/api/v1/artworks?limit=15&fields=id,title,artist_title,date_display',sample:[['The Bedroom','Vincent van Gogh · 1889'],['Nighthawks','Edward Hopper · 1942'],['The Child’s Bath','Mary Cassatt · 1893']],map:json=>json.data.map(a=>[a.title,[a.artist_title,a.date_display].filter(Boolean).join(' · ')])}
+};
+const testFeed=()=>{$('provider').value='Ocean archive';$('listPath').value='items';$('titlePath').value='name';$('dataPath').value='detail';$('raw').value=JSON.stringify({items:[{name:'North Pacific',detail:'Water temperature 4.8 °C'},{name:'South Atlantic',detail:'Water temperature 3.2 °C'}]},null,2);$('address').value=''};
+testFeed();$('example').onclick=testFeed;
+const get=(obj,path)=>path.trim()?path.trim().split('.').reduce((o,k)=>o!=null&&Object.hasOwn(o,k)?o[k]:undefined,obj):obj;
+const scalar=x=>['number','string','boolean'].includes(typeof x)?String(x).trim():'';
+function customData(json){
+ let list=get(json,$('listPath').value);
+ if(!Array.isArray(list))list=[list];
+ return list.filter(Boolean).map(o=>[get(o,$('titlePath').value),get(o,$('dataPath').value)])
+}
+let rows=[],pick=null,packet=null,ready=false,queue=[],log=[],vault=[],enabled=new Set(),generation=0,requestId=0,busy=false;
+const storage='echo1.sim.1';
+if(!java)try{const saved=JSON.parse(localStorage.getItem(storage));if(saved&&['queue','log','vault'].every(k=>Array.isArray(saved[k])&&saved[k].every(p=>p&&typeof p.title==='string'&&typeof p.value==='string'&&typeof p.source==='string'))){({queue,log,vault}=saved)}}catch{}
+function keep(){if(!java)try{localStorage.setItem(storage,JSON.stringify({queue,log,vault}))}catch{show('Storage is unavailable. Export this session before closing.',true)}}
+const idOf=r=>JSON.stringify([r.source,r.title,r.value,r.at]);
+const standard=(pairs,source)=>pairs.map(([a,b,t])=>({source:scalar(source),title:scalar(a),value:scalar(b),at:scalar(t)})).filter(r=>r.source&&r.title&&r.value).slice(0,50);
+function buildOrders(){
+ $('orders').replaceChildren();
+ for(const [i,[title,route,task,concept]] of orders.entries()){
+  const row=node('li'),d=node('details'),sum=node('summary'),span=node('span',title),content=node('div','','desc');
+  row.id='order-'+pad(i+1);d.id='task-'+(i+1);
+  span.append(node('code',route));
+  sum.append(node('span',pad(i+1),'num'),span);
+  const a=node('a','Java Reference ↗');a.href='https://programming-concept-visualizer.vercel.app/languages/java?concept='+concept+'#interactive-example';a.target='_blank';a.rel='noopener';
+  content.append(node('p',task),a);d.append(sum,content);row.append(d);$('orders').append(row);
+ }
+ $('build').textContent=java?enabled.size+' Java modules loaded':'16 API work orders';
+ $('backend').textContent=java?'Spring Boot · Highlighted operations received a successful response from a loaded Java endpoint. Other operations use reference behavior.':'Reference console · The routes below describe the Java service contract. This public simulator runs the operations in your browser.';
+}
+function reveal(){if(/^#order-(0[1-9]|1[0-6])$/.test(location.hash)){const row=$(location.hash.slice(1));row.querySelector('details').open=true;row.scrollIntoView()}}
+async function op(n,path,local,payload){
+ const method=payload===undefined?'GET':'POST';
+ if(!enabled.has(n)){
+   const v=local();$('trace').textContent='Reference · '+method+' /api/v1'+path;return v
+ }
+ const r=await fetch('/api/v1'+path,{method,headers:payload===undefined?{}:{'Content-Type':'application/json'},body:payload===undefined?undefined:JSON.stringify(payload),cache:'no-store'});
+ const raw=await r.text();
+ $('trace').textContent=method+' /api/v1'+path+' → '+r.status+'\n'+raw.slice(0,1800);
+ if(!r.ok){let err;try{err=JSON.parse(raw).message}catch{}throw Error('Work order '+pad(n)+' · '+r.status+' · '+(err||'Inspect the API response.'))}
+ $('task-'+n).classList.add('used');
+ return r.headers.get('Content-Type')?.includes('text/csv')?raw:JSON.parse(raw)
+}
+const problem=e=>show(e.message||'Request failed. Inspect the last response.',true);
+function controls(){
+ $('enqueue').disabled=!ready||busy;$('send').disabled=!queue.length||busy;$('archive').disabled=!pick||busy;
+ $('export').disabled=!log.length;
+}
+async function preview(row,explicit){
+ const token=++generation;pick=row;ready=false;packet=null;controls();renderRecords();
+ $('title').textContent=row?.title||'Select a record';$('value').textContent=row?.value||'';$('origin').textContent=row?row.source+(row.at?' · '+row.at:''):'No record selected';$('size').textContent='';$('bytes').style.width='0%';$('inspect').textContent='';
+ if(!row)return;
+ try{
+  if(explicit){const choice=await op(11,'/selection',()=>row,row);if(token!==generation)return;$('title').textContent=choice.title}
+  const valid=await op(3,'/validate',()=>({valid:!!(row.source&&row.title&&row.value)}),row);
+  if(!valid.valid)throw Error('Missing source, title or value.');
+  const result=await op(5,'/packets/preview',()=>({message:[row.source,row.title,row.value,row.at].filter(Boolean).join(' | ')}),row);
+  const bytes=new TextEncoder().encode(result.message).length;
+  const check=await op(8,'/diagnostics?bytes='+bytes,()=>({fits:bytes<=240&&bytes>0}));
+  if(token!==generation)return;
+  packet={...row,message:result.message,bytes};ready=check.fits&&bytes<=240&&bytes>0;
+  $('inspect').textContent=JSON.stringify(packet,null,2);$('size').textContent=bytes+' / 240 bytes';$('bytes').style.width=Math.min(100,bytes/2.4)+'%';$('bytes').style.background=ready?'var(--sky)':'var(--gold)';
+  if(!ready)show('Packet exceeds 240 UTF-8 bytes. Choose shorter fields or another record.',true);
+  else show('Packet ready. Add it to the queue, then transmit the oldest packet.');
+ }catch(e){if(token===generation)problem(e)}finally{controls()}
+}
+let listed=[];
+function renderRecords(){
+ const box=$('records');box.replaceChildren();
+ for(const row of listed){
+  const b=node('button'),t=node('span',row.title);if(row.at)t.append(node('small',row.at));
+  b.append(t,node('b',row.value));let selected=!!pick&&idOf(pick)===idOf(row);b.setAttribute('aria-pressed',String(selected));if(selected)b.className='active';
+  b.onclick=()=>{preview(row,true);[...box.children][listed.indexOf(row)]?.focus({preventScroll:true})};box.append(b)
+ }
+ $('found').textContent=listed.length+' record'+(listed.length===1?'':'s');if(!listed.length)box.append(node('p','No matches. Clear the search or change the feed.','muted'));
+}
+let searchNo=0;
+$('search').oninput=async()=>{
+ const q=$('search').value.toLowerCase(),token=++searchNo;
+ try{
+ const found=await op(12,'/signals/search?q='+encodeURIComponent(q),()=>rows.filter(r=>(r.title+' '+r.value).toLowerCase().includes(q)));
+ if(token!==searchNo)return;
+ listed=found;renderRecords();
+ }catch(e){problem(e)}
+};
+function install(data,label,note){
+ if(!Array.isArray(data)||!data.length)throw Error('No usable records. Check the list, title and value paths.');
+ searchNo++;rows=data;listed=rows;$('search').value='';$('mode').textContent=label;$('mode').className='badge'+(label.includes('Live')?'':' amber');$('sourceNote').textContent=note;preview(rows[0],false)
+}
+function switchFeed(){
+ requestId++;$('refresh').disabled=false;searchNo++;const k=$('source').value,custom=k==='custom';$('custom').hidden=!custom;$('custom').open=custom;$('credit').hidden=custom;
+ if(custom){$('sourceNote').textContent='Map two fields, then use your sample or fetch the URL.';$('mode').textContent='Custom feed';rows=[];listed=[];preview(null);show('Connect a source to prepare your first packet.');return}
+ const f=demo[k];$('credit').href=f.docs;$('credit').textContent=f.name+' ↗';
+ install(standard(f.sample,f.name),'Sample data','Sample records for testing. Fetch live data to replace them.')
+}
+$('source').onchange=switchFeed;
+$('import').onclick=()=>{try{requestId++;$('refresh').disabled=false;install(standard(customData(JSON.parse($('raw').value)),$('provider').value),'Imported sample','Local JSON sample · no network request.')}catch(e){$('sourceNote').textContent='Check your JSON and field paths. '+e.message}};
+$('refresh').onclick=async()=>{
+ const token=++requestId,select=$('source').value,f=demo[select];$('refresh').disabled=true;$('sourceNote').textContent='Requesting a fresh snapshot…';
+ try{
+  let data;
+  if(java){
+    if(!enabled.has(6))throw Error('Load work order 06 for live refresh.');
+    data=await op(6,'/source/refresh',()=>[],{});
+  }else{
+    const u=new URL(f?f.url:$('address').value.trim());
+    if(u.protocol!=='https:'||u.username||u.password||!u.hostname.includes('.')||/^(\d+\.){3}\d+$/.test(u.hostname)||/\.(local|localhost|internal)$/.test(u.hostname)||[...u.searchParams.keys()].some(k=>/key|token|secret|passw|auth/i.test(k)))throw Error('Use a public HTTPS endpoint without credentials.');
+    const response=await fetch(u,{credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(10000),redirect:'error'});
+    if(!response.ok)throw Error('Provider returned '+response.status+'.');
+    const raw=await response.text();if(raw.length>2000000)throw Error('Choose a smaller response.');
+    const json=JSON.parse(raw);
+    data=standard(f?f.map(json):customData(json),f?f.name:$('provider').value);
+  }
+  if(token===requestId)install(data,'Live snapshot','Fetched '+new Date().toISOString().slice(11,19)+' UTC · up to 50 records.')
+ }catch(e){if(token===requestId)$('sourceNote').textContent='Refresh failed. '+e.message+' Existing records are unchanged. Try a saved sample.'}
+ finally{if(token===requestId)$('refresh').disabled=false}
+};
+const entry=(p,extra)=>{const li=node('li','','entry'),d=node('div');d.append(node('b',p.title),node('p',p.source+' · '+p.value));li.append(d);if(extra)li.append(extra);return li};
+function archiveRows(items){$('vault').replaceChildren();items.forEach(r=>$('vault').append(entry(r)));if(!items.length)$('vault').append(node('p','No saved records match. Use Save Record to keep a selection.','muted'))}
+let look=0;
+async function browse(){
+ const token=++look,q=$('lookup').value.toLowerCase();
+ const list=await op(9,'/archive?q='+encodeURIComponent(q),()=>vault.filter(r=>r.title.toLowerCase().includes(q)));
+ if(token===look)archiveRows(list)
+}
+$('lookup').oninput=()=>browse().catch(problem);
+async function paint(){
+ $('queue').replaceChildren();
+ queue.forEach((r,i)=>$('queue').append(entry(r,node('small',i===0?'Next':'#'+(i+1)))));
+ if(!queue.length)$('queue').append(node('p','Queue empty. Select a record from Earth Feeds.','muted'));
+ $('count').textContent=queue.length+' waiting';
+ $('log').replaceChildren();log.slice(0,30).forEach(p=>$('log').append(entry(p,node('time',p.sentAt))));
+ if(!log.length)$('log').append(node('p','The log will show the source and UTC time of each simulated transmission.','muted'));
+ controls();
+ const counts=await op(14,'/summary?sent='+log.length+'&queued='+queue.length,()=>({percent:log.length+queue.length?Math.round(100*log.length/(log.length+queue.length)):null}));
+ $('percent').textContent=counts.percent==null?'N/A':counts.percent+'%';$('sent').textContent=log.length;
+}
+async function action(run){
+ if(busy)return;busy=true;controls();
+ try{await run();keep();await paint()}catch(e){problem(e)}finally{busy=false;controls()}
+}
+$('archive').onclick=()=>action(async()=>{
+ const r=pick;if(!r)return;
+ const saved=await op(10,'/archive',()=>r,r);if(!vault.some(p=>idOf(p)===idOf(saved)))vault.unshift(saved);
+ $('lookup').value='';await browse();show('Saved '+r.title+' to the archive.')
+});
+$('enqueue').onclick=()=>action(async()=>{
+ if(!packet||!ready)return;const p=packet;
+ if(queue.some(q=>idOf(q)===idOf(p)))throw Error('That packet is already waiting. Select another record or transmit the next packet.');
+ const saved=await op(13,'/queue',()=>p,p);
+ queue.push(saved);show('Queued '+p.title+'. Next transmission: '+queue[0].title+'.')
+});
+$('send').onclick=()=>action(async()=>{
+ if(!queue.length)return;
+ const head=queue[0],receipt=await op(15,'/transmit',()=>({...head,sentAt:new Date().toISOString()}),head);
+ queue.shift();log.unshift(receipt);$('hero').classList.add('sending');$('state').textContent='Transmitting';show('Simulated beam sent · '+receipt.title+' · '+receipt.sentAt);
+ if(!matchMedia('(prefers-reduced-motion: reduce)').matches)$('hero').scrollIntoView({block:'start'});
+ await new Promise(done=>setTimeout(done,1800));$('hero').classList.remove('sending');$('state').textContent='Transmission logged';
+});
+const quote=x=>{const s=String(x??'');return '"'+(/^[\s\uFEFF]*[=+\-@]/.test(s)?"'":'')+s.replace(/"/g,'""')+'"'};
+$('export').onclick=async()=>{try{
+ const csv=await op(7,'/archive.csv',()=>[['Sent UTC','Source','Title','Value','Observed','Bytes'],...log.map(r=>[r.sentAt,r.source,r.title,r.value,r.at,r.bytes])].map(row=>row.map(quote).join(',')).join('\r\n'));
+ const a=node('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download='Echo 1 Transmission Log.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)
+}catch(e){problem(e)}};
+async function boot(){
+ if(java){
+   const r=await fetch('/api/v1/status',{cache:'no-store'});if(!r.ok)throw Error('Java service unavailable. Start the Spring Boot preview.');
+   const info=await r.json();enabled=new Set(info.modules);
+   $('source').replaceChildren(new Option(info.source,'local'));$('credit').hidden=true;
+   buildOrders();
+   const mission=await op(1,'/mission',()=>({satellite:'Echo-1',brief:$('brief').textContent}));
+   $('satellite').textContent=mission.satellite;$('brief').textContent=mission.brief;
+   const src=await op(2,'/source',()=>({name:info.source}));$('source').options[0].textContent=src.name;
+   const data=await op(4,'/signals',()=>info.records);
+   queue=await op(13,'/queue',()=>info.queue);log=await op(16,'/log',()=>info.log);
+   vault=info.archive;install(data,'Saved snapshot','Local Java service · '+src.name);
+ }else{buildOrders();switchFeed()}
+ await paint();await browse();reveal()
+}
+window.addEventListener('hashchange',reveal);boot().catch(problem);
+</script></body></html>
