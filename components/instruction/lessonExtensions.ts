@@ -4453,7 +4453,7 @@ export const lessonExtensions: Readonly<Partial<Record<string, LessonExtension>>
     landmark: "Designing Programs: From Idea to Code",
     starting: "A quiz opens the next lesson when a learner earns at least 10 points. Use 9 points to try the plan.",
     workedEvidence: [
-      "Algorithm. Read the points, compare them with 10, show the next action, then finish.",
+      "Read the points. If they are at least 10, show Next lesson. Otherwise show Keep practising. Finish. With 9, show Keep practising.",
       "Flowchart. The decision diamond asks `points ≥ 10?`. At 9, take No to Keep practising, then End.",
       "Pseudocode. `IF points >= 10 THEN Show Next lesson ELSE Show Keep practising`. The comparison at 9 is false, so it shows Keep practising.",
     ],
