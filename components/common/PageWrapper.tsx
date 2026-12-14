@@ -1,7 +1,9 @@
 'use client';
 
 import Reading, { LessonContext, type LessonNotes } from '../instruction/Reading';
+import { LessonComparison, TopicPractice } from '../instruction/LessonPractice';
 import { useRef } from 'react';
+import { topicNodes } from '../landing/topics';
 import TopicGuide from '../visuals/TopicGuide';
 import LessonVisual from '../visuals/LessonVisual';
 import Sidebar, { SidebarItem } from './Sidebar';
@@ -16,7 +18,14 @@ export interface PageWrapperProps {
   handleSelect: (value: string) => void;
   activeValue?: string;
   notes?: LessonNotes;
+  practice?: { lesson?: false; route?: false };
   headerImage?: string;
+}
+
+export function CompactLesson({ children, concept }: { children: React.ReactNode; concept?: string }) {
+  const content = useRef<HTMLDivElement>(null);
+  useLessonPermalinks(content, concept);
+  return <div ref={content}>{children}</div>;
 }
 
 export default function PageWrapper(props: PageWrapperProps) {
@@ -24,9 +33,17 @@ export default function PageWrapper(props: PageWrapperProps) {
     .replace(/ Topics$/, '')
     .toLowerCase()
     .replaceAll(' ', '-');
-  const note = props.notes?.[props.activeValue?.toLowerCase() ?? ''];
+  const noteKey = props.activeValue?.toLowerCase() ?? '';
+  const note = props.notes && Object.hasOwn(props.notes, noteKey) ? props.notes[noteKey] : undefined;
+  const lesson = props.navItems
+    .flatMap((group) => group.children ?? [group])
+    .find((item) => item.value.toLowerCase() === props.activeValue?.toLowerCase());
   const content = useRef<HTMLDivElement>(null);
   useLessonPermalinks(content, props.activeValue);
+  const route = topicNodes.find(entry => entry.id === topic)?.route;
+  const routePractice = route && props.practice?.route !== false
+    ? <TopicPractice route={route} concept={lesson?.value} />
+    : null;
 
   return (
     <main className="js-layout">
@@ -45,21 +62,19 @@ export default function PageWrapper(props: PageWrapperProps) {
         <section className="js-content">
           <div className="js-content-inner" key={props.activeValue} ref={content}>
             {!props.activeValue && props.navItems.length ? (
-              <TopicGuide {...props} topic={topic} />
+              <TopicGuide {...props} topic={topic} routePractice={routePractice} />
             ) : (
               <>
                 {note && (
                   <Reading
                     note={note}
-                    title={
-                      props.navItems
-                        .flatMap((group) => group.children ?? [group])
-                        .find((item) => item.value.toLowerCase() === props.activeValue?.toLowerCase())?.label
-                    }
+                    title={lesson?.label}
                   />
                 )}
                 {note && props.activeValue && <LessonVisual topic={topic} concept={props.activeValue} />}
                 <LessonContext.Provider value={note}>{props.children}</LessonContext.Provider>
+                {lesson && props.practice?.lesson !== false && <LessonComparison topic={topic} concept={lesson.value} />}
+                {routePractice}
               </>
             )}
           </div>

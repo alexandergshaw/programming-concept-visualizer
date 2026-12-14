@@ -9,7 +9,7 @@ jest.mock('next/navigation', () => ({
 
 // Avoid the Worker-backed CodeSnippet that some concept pages import.
 jest.mock('../../../components/common/CodeSnippet', () => {
-  const ReactLib = require('react');
+  const ReactLib = jest.requireActual<typeof import('react')>('react');
   return {
     __esModule: true,
     default: () => ReactLib.createElement('pre', { 'data-testid': 'code-snippet' }),

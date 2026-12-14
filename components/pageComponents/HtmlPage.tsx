@@ -1,10 +1,11 @@
 'use client';
 
 import Reading from '@/components/instruction/Reading';
+import { LessonComparison, TopicPractice } from '@/components/instruction/LessonPractice';
 import notes from '@/components/instruction/web-development';
 import { useState, type ComponentType } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import PageWrapper from '../common/PageWrapper';
+import PageWrapper, { CompactLesson } from '../common/PageWrapper';
 import { webNavItems, type WebConcept } from './navItems';
 import { Request, DocumentPreview, Markup, Paths, BoxModel, Cascade, Responsive } from './WebDevelopment/Browser';
 import { Contrast, Keyboard, Gestalt, Encoding } from './WebDevelopment/Design';
@@ -32,6 +33,8 @@ export default function HtmlPage({ initial = 'request' }: { initial?: WebConcept
   const index = lessons.indexOf(lesson);
   const Example = examples[lesson.value];
   const embed = params.get('embed') === '1';
+  const route = initial === 'git' ? '/skills/github'
+    : initial === 'publish' ? '/skills/deploying-a-website' : '/languages/html';
   const select = (value: string) => router.push('/languages/html?concept=' + encodeURIComponent(value));
   const content = (
     <article className={s.lesson}>
@@ -50,12 +53,14 @@ export default function HtmlPage({ initial = 'request' }: { initial?: WebConcept
           ? <button onClick={() => select(lessons[index + 1].value)}>{lessons[index + 1].label} →</button>
           : <button onClick={() => select('request')}>Back to the First Lesson</button>}
       </nav>}
+      <LessonComparison topic="web-development" concept={lesson.value} />
+      <TopicPractice route={route} concept={lesson.value} />
     </article>
   );
-  if (embed) return content;
+  if (embed) return <CompactLesson concept={lesson.value}>{content}</CompactLesson>;
   return (
     <PageWrapper pageTitle="Web Development" navItems={webNavItems} defaultOpen={sections}
-      activeValue={lesson.value} handleSelect={select}>
+      activeValue={lesson.value} handleSelect={select} practice={{ lesson: false, route: false }}>
       {content}
     </PageWrapper>
   );

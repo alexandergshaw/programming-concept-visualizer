@@ -3,7 +3,7 @@ import { render, screen, fireEvent } from '@testing-library/react';
 
 // CodeSnippet spins up a Web Worker via import.meta; stub it for the unit test.
 jest.mock('../../../components/common/CodeSnippet', () => {
-  const ReactLib = require('react');
+  const ReactLib = jest.requireActual<typeof import('react')>('react');
   return {
     __esModule: true,
     default: ({ lines = [] }: { lines?: { code: string }[] }) =>

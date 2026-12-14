@@ -1,13 +1,14 @@
 'use client';
 
 import Reading, { PracticeGuide } from '@/components/instruction/Reading';
+import { LessonComparison, TopicPractice } from '@/components/instruction/LessonPractice';
 import notes from '@/components/instruction/data-science';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useState } from 'react';
-import { Button, Stack, TextField, useTheme } from '@mui/material';
+import { Box, Button, Stack, TextField, useTheme } from '@mui/material';
 import ApiLab from './ApiLab';
 import LabGraphic, { isMeasurement, type Result } from './LabGraphic';
-import PageWrapper from '../common/PageWrapper';
+import PageWrapper, { CompactLesson } from '../common/PageWrapper';
 import Section from '../common/Section';
 import { apiNavItems, scienceNavItems } from './navItems';
 
@@ -80,13 +81,31 @@ function Activity({id,title}:{id:string,title:string}){
       <PracticeGuide note={notes[id]} /><p>{practice}</p></Section>
   </article>;
 }
-export default function Lab({topic}:{topic:'apis'|'data-science'}){
-  const params=useSearchParams(), router=useRouter(), api=topic==='apis';
-  const nav=api?apiNavItems:scienceNavItems;
-  const entry=nav.find(x=>x.value===params.get('concept'))??nav[0];
-  const id=entry.value??(api?'request':'clean');
-  const content=api?<ApiLab key={id} id={id} title={String(entry.label)} embed={params.get('embed')==='1'}/>:<Activity key={id} id={id} title={String(entry.label)}/>;
-  if(params.get('embed')==='1')return content;
-  return <PageWrapper pageTitle={api?'APIs':'Data Science'} navItems={nav} defaultOpen={[]} activeValue={id}
-    handleSelect={v=>router.push('/skills/'+topic+'?concept='+encodeURIComponent(v))}>{content}</PageWrapper>;
+export default function Lab({ topic }: { topic: 'apis' | 'data-science' }) {
+  const params = useSearchParams();
+  const router = useRouter();
+  const api = topic === 'apis';
+  const embed = params.get('embed') === '1';
+  const route = '/skills/' + topic;
+  const nav = api ? apiNavItems : scienceNavItems;
+  const entry = nav.find(item => item.value === params.get('concept')) ?? nav[0];
+  const id = entry.value ?? (api ? 'request' : 'clean');
+  const content = (
+    <>
+      {api ? <ApiLab key={id} id={id} title={String(entry.label)} embed={embed} />
+        : <Activity key={id} id={id} title={String(entry.label)} />}
+      <Box sx={{ maxInlineSize: 780, marginInline: 'auto', paddingInline: '1.15rem' }}>
+        <LessonComparison topic={topic} concept={id} />
+        <TopicPractice route={route} concept={id} />
+      </Box>
+    </>
+  );
+  if (embed) return <CompactLesson concept={id}>{content}</CompactLesson>;
+  return (
+    <PageWrapper pageTitle={api ? 'APIs' : 'Data Science'} navItems={nav} defaultOpen={[]} activeValue={id}
+      practice={{ lesson: false, route: false }}
+      handleSelect={value => router.push(route + '?concept=' + encodeURIComponent(value))}>
+      {content}
+    </PageWrapper>
+  );
 }

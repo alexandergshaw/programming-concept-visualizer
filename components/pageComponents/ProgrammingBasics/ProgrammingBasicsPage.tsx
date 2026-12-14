@@ -4,6 +4,7 @@ import notes from '@/components/instruction/programming-basics';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import PageWrapper from '../../common/PageWrapper';
+import { LessonComparison } from '../../instruction/LessonPractice';
 import CompilersInterpretersConcept from './CompilersInterpretersConcept';
 import MemoryConcept from './MemoryConcept';
 import HardwareConcept from './HardwareConcept';
@@ -135,6 +136,7 @@ export default function ProgrammingBasicsPage() {
 		setSelectedConcept(value);
 	};
 
+	const isLegacy = selectedConcept === 'introduction-design-programs' || selectedConcept === 'flow-charts';
 	return (
 		<PageWrapper notes={notes}
 			pageTitle="Programming Basics"
@@ -142,10 +144,12 @@ export default function ProgrammingBasicsPage() {
 			defaultOpen={['how-computers-run-programs', 'how-we-design-programs']}
 			handleSelect={handleSelect}
 			activeValue={selectedConcept || undefined}
+			practice={isLegacy ? { lesson: false } : undefined}
 		>
 			{selectedConcept ? (
 				<>
 					{renderContent(selectedConcept)}
+					{isLegacy && <LessonComparison topic="programming-basics" concept={selectedConcept} />}
 				</>
 			) : (
 				<div className="empty-page-prompt">

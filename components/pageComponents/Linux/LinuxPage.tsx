@@ -1,9 +1,10 @@
 'use client';
 import Reading, { PracticeGuide } from '../../instruction/Reading';
+import { LessonComparison, TopicPractice } from '../../instruction/LessonPractice';
 import notes from '../../instruction/linux';
 import { useState } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
-import PageWrapper from '../../common/PageWrapper';
+import PageWrapper, { CompactLesson } from '../../common/PageWrapper';
 import ModeBuilder from './ModeBuilder';
 import Section from '../../common/Section';
 import { Bars, Path } from '../../visuals/Studio';
@@ -191,6 +192,8 @@ function Terminal({ lesson, embed }: { lesson: Lesson; embed: boolean }) {
         {compare && <p><strong>{lesson.question}</strong></p>}
       </Section>
       {next && <a href={'?concept=' + next.id + (embed ? '&embed=1' : '')}>Next · {next.title} →</a>}
+      <LessonComparison topic="linux" concept={lesson.id} />
+      <TopicPractice route="/skills/linux" concept={lesson.id} />
     </article>
   );
 }
@@ -202,13 +205,14 @@ export default function LinuxPage() {
   const lesson = lessons.find((l) => l.id === params.get('concept')) ?? lessons[0];
   const content = <Terminal key={lesson.id} lesson={lesson} embed={embed} />;
   return embed ? (
-    content
+    <CompactLesson concept={lesson.id}>{content}</CompactLesson>
   ) : (
     <PageWrapper
       pageTitle="Linux"
       navItems={linuxNavItems}
       defaultOpen={[]}
       activeValue={lesson.id}
+      practice={{ lesson: false, route: false }}
       handleSelect={(id) => router.push('/skills/linux?concept=' + id)}
     >
       {content}

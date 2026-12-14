@@ -1,4 +1,6 @@
 import type { PageWrapperProps } from '../common/PageWrapper';
+import type { ReactNode } from 'react';
+import { Button } from '@mui/material';
 import TopicArt from './TopicArt';
 import s from './Studio.module.css';
 
@@ -22,7 +24,8 @@ export default function TopicGuide({
   pageTitle,
   navItems,
   handleSelect,
-}: PageWrapperProps & { topic: string }) {
+  routePractice,
+}: PageWrapperProps & { topic: string; routePractice: ReactNode }) {
   const count = navItems.reduce((sum, item) => sum + (item.children?.length ?? 1), 0);
   const sections = navItems.filter((item) => item.children?.length);
   const other = navItems.filter((item) => !item.children);
@@ -30,6 +33,7 @@ export default function TopicGuide({
     ...sections,
     ...(other.length ? [{ value: 'other', label: 'More Concepts', children: other }] : []),
   ];
+  const firstLesson = navItems[0]?.children?.[0] ?? navItems[0];
   return (
     <div className={s.guide} data-no-permalink>
       <div className={s.cover}>
@@ -40,6 +44,13 @@ export default function TopicGuide({
         </div>
         <TopicArt topic={topic} />
       </div>
+      {firstLesson && (
+        <Button type="button" onClick={() => handleSelect(firstLesson.value)}
+          sx={{ marginBlockStart: 2, textTransform: 'none', minBlockSize: 40 }}>
+          Start with {firstLesson.label}
+        </Button>
+      )}
+      {routePractice}
       <h2 style={{ fontWeight: 700, fontSize: '1.2rem', marginTop: 24 }}>Select a Topic</h2>
       <div className={s.groups}>
         {groups.map((group) => (

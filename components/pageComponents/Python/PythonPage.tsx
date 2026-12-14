@@ -4,6 +4,7 @@ import notes from '@/components/instruction/python';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import PageWrapper from '../../common/PageWrapper';
+import { LessonComparison } from '../../instruction/LessonPractice';
 import VariableConcept from './VariableConcept';
 import NumericExpressionsConcept from './NumericExpressionsConcept';
 import UserInputConcept from './UserInputConcept';
@@ -121,8 +122,10 @@ export default function PythonPage() {
 		setSelectedConcept(value);
 	};
 
+	const isTrace = selectedConcept !== null && pythonTraces.has(selectedConcept);
 	return (
-		<PageWrapper notes={selectedConcept && pythonTraces.has(selectedConcept) ? undefined : notes}
+		<PageWrapper notes={isTrace ? undefined : notes}
+			practice={isTrace ? { lesson: false } : undefined}
 			pageTitle={'Python'}
 			navItems={navItems}
 			defaultOpen={[]}
@@ -132,6 +135,7 @@ export default function PythonPage() {
 			{selectedConcept ? (
 				<>
 					{renderContent(selectedConcept)}
+					{isTrace && <LessonComparison topic="python" concept={selectedConcept} />}
 				</>
 			) : (
 				<div className="empty-page-prompt">
