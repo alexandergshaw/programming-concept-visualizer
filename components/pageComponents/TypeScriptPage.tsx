@@ -1,5 +1,5 @@
-import UnderConstruction from "../common/UnderConstruction";
+import LanguageStarter from './LanguageStarter';
 
 export default function TypeScriptPage() {
-  return <UnderConstruction />;
+  return <LanguageStarter language="TypeScript" />;
 }

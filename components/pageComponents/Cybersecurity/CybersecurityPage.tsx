@@ -45,13 +45,11 @@ import { cybersecurityNavItems as navItems } from '../navItems';
 export default function CybersecurityPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const [selectedConcept, setSelectedConcept] = useState<string | null>(null);
+  const [selectedConcept, setSelectedConcept] = useState<string | null>(searchParams.get('concept'));
 
   useEffect(() => {
     const conceptFromUrl = searchParams.get('concept');
-    if (conceptFromUrl) {
-      setSelectedConcept(conceptFromUrl);
-    }
+    setSelectedConcept(conceptFromUrl);
   }, [searchParams]);
 
   const renderContent = (concept: string | null) => {

@@ -1,5 +1,5 @@
-import UnderConstruction from "../common/UnderConstruction";
+import LanguageStarter from './LanguageStarter';
 
 export default function PhpPage() {
-  return <UnderConstruction />;
+  return <LanguageStarter language="PHP" />;
 }

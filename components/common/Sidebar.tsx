@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import '../../styles/javascript.css';
 import { TextField } from '@mui/material';
 import Image from 'next/image';
@@ -31,12 +31,29 @@ export default function Sidebar({ title, items, onSelect, defaultOpen = [], acti
   const [filteredItems, setFilteredItems] = useState<SidebarItem[]>(items); // State for filtered items
   const [mobileOpen, setMobileOpen] = useState(false); // Off-canvas drawer state (mobile only)
 
+  const parent = items.find(item => item.children?.some(child => child.value === activeValue))?.value;
+  const rail=useRef<HTMLElement>(null);
+  useEffect(()=>{
+    if(!parent || !open.has(parent) || searchQuery) return;
+    const current=rail.current?.querySelector<HTMLElement>('[aria-current="page"]');
+    if(current && rail.current && rail.current.clientHeight && (current.getBoundingClientRect().bottom > rail.current.clientHeight || current.getBoundingClientRect().top < 0)){
+      rail.current.scrollTop += current.getBoundingClientRect().top - rail.current.clientHeight / 2;
+    }
+  },[open,activeValue,parent,searchQuery]);
+
   // Restore the saved open sections for this topic (keyed by title).
   useEffect(() => {
     const saved = loadOpenSections(title);
     if (saved) setOpen(new Set(saved));
     setHydrated(true);
   }, [title]);
+
+  // A shared lesson URL should reveal its location even after an earlier visit
+  // saved this group as collapsed. Students can still close it afterwards.
+
+  useEffect(() => {
+    if (parent) setOpen(prev => prev.has(parent) ? prev : new Set([...prev, parent]));
+  }, [parent, activeValue]);
 
   // Persist open sections whenever they change (after the initial restore pass).
   useEffect(() => {
@@ -49,12 +66,13 @@ export default function Sidebar({ title, items, onSelect, defaultOpen = [], acti
     if (!searchQuery) {
       setFilteredItems(items);
     } else {
-      const lowerQuery = searchQuery.toLowerCase();
+      const lowerQuery = searchQuery.trim().toLowerCase();
       const filterItems = (items: SidebarItem[]): SidebarItem[] =>
         items
           .map((item) => ({
             ...item,
-            children: item.children ? filterItems(item.children) : undefined,
+            children: item.children && !item.label.toLowerCase().includes(lowerQuery)
+              ? filterItems(item.children) : item.children,
           }))
           .filter(
             (item) =>
@@ -95,7 +113,7 @@ export default function Sidebar({ title, items, onSelect, defaultOpen = [], acti
           onClick={() => setMobileOpen(false)}
         />
       )}
-      <aside
+      <aside ref={rail}
         className={`js-sidebar${mobileOpen ? ' open' : ''}`}
         style={{
           position: 'fixed', // Fix the sidebar in place
@@ -140,6 +158,8 @@ export default function Sidebar({ title, items, onSelect, defaultOpen = [], acti
       {/* Search Box */}
       <TextField
         placeholder="Search concepts..."
+        slotProps={{ htmlInput: { 'aria-label': 'Search concepts' } }}
+        size="small"
         value={searchQuery}
         onChange={(e) => setSearchQuery(e.target.value)}
         className="js-sidebar-search"
@@ -175,7 +195,7 @@ export default function Sidebar({ title, items, onSelect, defaultOpen = [], acti
           return (
             <li
               key={item.value}
-              className="js-nav-group"
+              className="js-nav-group" data-current={parent === item.value || undefined}
               style={{ marginBottom: "8px", listStyle: "none" }} // Add margin between options
             >
               <button
@@ -186,7 +206,7 @@ export default function Sidebar({ title, items, onSelect, defaultOpen = [], acti
               >
                 <span>{item.label}</span>
                 {item.children && (
-                  <span className={`chevron ${isOpen ? 'rotate' : ''}`}>›</span>
+                  <span className="js-group-meta" aria-hidden="true"><span>{item.children.length}</span><span className={`chevron ${isOpen ? 'rotate' : ''}`}>›</span></span>
                 )}
               </button>
 

@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import { Bars } from '../../visuals/Studio';
 import SqlTable from './SqlTable';
 import '../../../styles/sql.css';
 
@@ -63,9 +64,9 @@ function compareCells(a: Cell, b: Cell): number {
 }
 
 export default function SqlPlayground({ features }: { features?: PlaygroundFeatures }) {
-  const f: PlaygroundFeatures = {
+  const f = useMemo<PlaygroundFeatures>(() => ({
     columns: true, distinct: false, where: true, orderBy: true, limit: true, ...features,
-  };
+  }), [features]);
 
   const [cols, setCols] = useState<string[]>(['name', 'department', 'salary']);
   const [distinct, setDistinct] = useState(false);
@@ -83,7 +84,7 @@ export default function SqlPlayground({ features }: { features?: PlaygroundFeatu
     ? (cols.length ? ALL_COLUMNS.filter((c) => cols.includes(c)) : ALL_COLUMNS)
     : ALL_COLUMNS;
 
-  const resultRows = useMemo(() => {
+  const { resultRows, matchesCount, distinctCount } = useMemo(() => {
     let rows = [...DATA];
     if (f.where) rows = rows.filter((r) => matches(r[whereCol], whereOp, whereVal));
     if (f.orderBy && orderCol) {
@@ -99,9 +100,10 @@ export default function SqlPlayground({ features }: { features?: PlaygroundFeatu
         return true;
       });
     }
+    const distinctCount = projected.length;
     const lim = parseInt(limit, 10);
     if (f.limit && !Number.isNaN(lim) && lim >= 0) projected = projected.slice(0, lim);
-    return projected;
+    return { resultRows: projected, matchesCount: rows.length, distinctCount };
   }, [f, whereCol, whereOp, whereVal, orderCol, orderDir, distinct, limit, selectedCols]);
 
   const sql = useMemo(() => {
@@ -179,6 +181,11 @@ export default function SqlPlayground({ features }: { features?: PlaygroundFeatu
 
       <pre className="sql-pg-code">{sql}</pre>
 
+      <div style={{ padding: '14px 0' }} aria-label="Query row counts">
+        <Bars labels={['Source', ...(f.where ? ['Matched'] : []), ...(f.distinct && distinct ? ['Distinct'] : []), 'Returned']}
+          values={[DATA.length, ...(f.where ? [matchesCount] : []), ...(f.distinct && distinct ? [distinctCount] : []), resultRows.length]}
+          max={DATA.length} />
+      </div>
       <SqlTable columns={selectedCols} rows={resultRows} />
       <p className="sql-pg-count">{resultRows.length} row{resultRows.length === 1 ? '' : 's'} returned</p>
     </div>

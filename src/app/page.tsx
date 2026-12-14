@@ -3,8 +3,9 @@
 import { useRouter } from 'next/navigation';
 import { Box, Typography, Container, InputBase, IconButton, Chip } from '@mui/material';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faJava, faHtml5, faJs, faPython, faReact } from '@fortawesome/free-brands-svg-icons';
+import { faPhp, faLinux, faJava, faHtml5, faJs, faPython, faReact } from '@fortawesome/free-brands-svg-icons';
 import {
+  faCode,
   faChartColumn,
   faPlug,
   faGraduationCap,
@@ -19,7 +20,7 @@ import CodeIcon from '@mui/icons-material/Code';
 import SearchIcon from '@mui/icons-material/Search';
 import CloseIcon from '@mui/icons-material/Close';
 import React, { useState, useEffect, useRef } from 'react';
-import Loader from '@/components/common/Loader';
+import TopicArt from '@/components/visuals/TopicArt';
 import SettingsMenu from '@/components/common/SettingsMenu';
 import {
   topicNodes,
@@ -34,6 +35,9 @@ import { searchConcepts } from '@/components/landing/conceptIndex';
 const iconById: Record<string, IconDefinition> = {
   'programming-basics': faGraduationCap,
   'web-development': faHtml5,
+  linux: faLinux,
+  php: faPhp,
+  typescript: faCode,
   java: faJava,
   apis: faPlug,
   'data-science': faChartColumn,
@@ -68,15 +72,10 @@ function highlight(text: string, q: string): React.ReactNode {
 
 export default function LandingPage() {
   const router = useRouter();
-  const [loading, setLoading] = useState(true);
+
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<Filter>('all');
   const searchRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    const timer = setTimeout(() => setLoading(false), 800);
-    return () => clearTimeout(timer);
-  }, []);
 
   // ⌘K / Ctrl-K focuses search; Esc clears it while focused.
   useEffect(() => {
@@ -94,9 +93,7 @@ export default function LandingPage() {
 
   const go = (route: string) => router.push(route);
 
-  if (loading) {
-    return <Loader />;
-  }
+
 
   const q = query.trim().toLowerCase();
   const inFilter = (cat: TopicCategory) => filter === 'all' || cat === filter;
@@ -126,11 +123,15 @@ export default function LandingPage() {
           cursor: 'pointer',
           display: 'flex',
           alignItems: 'center',
-          gap: 1.2,
-          p: 1.2,
-          borderRadius: 2,
+          gap: 1.5,
+          p: 1.8,
+          minWidth: 0,
+          minHeight: 115,
+          borderRadius: 3,
           border: '1px solid var(--line)',
-          background: 'var(--paper-raised)',
+          background: 'linear-gradient(125deg, var(--paper-raised) 35%, color-mix(in srgb, '+tileColor+' 7%, var(--paper-raised)))',
+          '& > svg': {width:'32%', maxWidth:120, height:'auto', flexShrink:0, transition:'transform .3s ease'},
+          '@media (prefers-reduced-motion:no-preference)':{'&:is(:hover,:focus-visible) > svg':{transform:'scale(1.07) translateY(-2px)'}},
           transition: 'border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease',
           outline: 'none',
           '&:hover, &:focus-visible': {
@@ -140,24 +141,21 @@ export default function LandingPage() {
           },
         }}
       >
-        <Box sx={{ color: tileColor, fontSize: 20, width: 24, flexShrink: 0, textAlign: 'center' }}>
-          <FontAwesomeIcon icon={iconById[node.id]} />
-        </Box>
+        <TopicArt topic={node.id}/>
         <Box sx={{ minWidth: 0 }}>
+          <Box sx={{color:tileColor, fontSize:17, mb:0.5}} aria-hidden="true">
+            <FontAwesomeIcon icon={iconById[node.id]} />
+          </Box>
           <Typography
             sx={{
               fontWeight: 600,
               color: 'var(--ink)',
-              fontSize: '0.9rem',
-              lineHeight: 1.15,
-              whiteSpace: 'nowrap',
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
+              fontSize: '1.02rem', lineHeight: 1.24, overflowWrap: 'anywhere', mb: .35,
             }}
           >
             {q ? highlight(node.label, q) : node.label}
           </Typography>
-          <Typography sx={{ color: 'var(--ink-soft)', fontSize: '0.72rem', lineHeight: 1.2 }}>
+          <Typography sx={{ color: 'var(--ink-soft)', fontSize: '0.8rem', lineHeight: 1.25 }}>
             {node.type}
           </Typography>
         </Box>
@@ -167,14 +165,14 @@ export default function LandingPage() {
 
   const tileGridSx = {
     display: 'grid',
-    gridTemplateColumns: { xs: 'repeat(2, 1fr)', sm: 'repeat(3, 1fr)', md: 'repeat(4, 1fr)' },
+    gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,290px),1fr))',
     gap: 1.5,
   } as const;
 
   const SectionHeader = ({ label, count, dot }: { label: string; count: number; dot?: string }) => (
     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 3, mb: 1 }}>
       {dot && <Box sx={{ width: 9, height: 9, borderRadius: '50%', background: dot, flexShrink: 0 }} />}
-      <Typography sx={{ fontWeight: 600, fontSize: '0.82rem', color: 'var(--ink-soft)' }}>
+      <Typography sx={{ fontWeight: 700, fontSize: '1rem', color: 'var(--ink)' }}>
         {label}
       </Typography>
       <Typography sx={{ fontSize: '0.72rem', color: 'var(--ink-faint)' }}>{count}</Typography>
@@ -210,7 +208,7 @@ export default function LandingPage() {
             </Box>
           </Typography>
           <Typography variant="h6" sx={{ color: 'var(--ink-soft)', fontWeight: 400, fontSize: '1.05rem' }}>
-            Learn programming concepts with visual examples and interactive tutorials
+            Pick a topic, change an input, and follow what happens.
           </Typography>
         </Box>
 

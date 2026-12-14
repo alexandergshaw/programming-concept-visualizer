@@ -37,15 +37,13 @@ import { javascriptNavItems as navItems } from '../navItems';
 export default function JavaScriptPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const [selectedConcept, setSelectedConcept] = useState<string | null>(null);
+  const [selectedConcept, setSelectedConcept] = useState<string | null>(searchParams.get('concept'));
   const [codeSnippet, setCodeSnippet] = useState<string | null>(null);
 
 
   useEffect(() => {
     const conceptFromUrl = searchParams.get('concept');
-    if (conceptFromUrl) {
-      setSelectedConcept(conceptFromUrl);
-    }
+    setSelectedConcept(conceptFromUrl);
   }, [searchParams]);
 
   useEffect(() => {

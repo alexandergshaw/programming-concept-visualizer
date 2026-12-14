@@ -9,13 +9,11 @@ import { reactNavItems as navItems } from '../navItems';
 export default function ReactPage() {
 	const router = useRouter();
 	const searchParams = useSearchParams();
-	const [selectedConcept, setSelectedConcept] = useState<string | null>(null);
+	const [selectedConcept, setSelectedConcept] = useState<string | null>(searchParams.get('concept'));
 
 	useEffect(() => {
 		const conceptFromUrl = searchParams.get('concept');
-		if (conceptFromUrl) {
-			setSelectedConcept(conceptFromUrl);
-		}
+		setSelectedConcept(conceptFromUrl);
 	}, [searchParams]);
 
 	const renderContent = (concept: string | null) => {
@@ -35,7 +33,7 @@ export default function ReactPage() {
 			case 'conditional-rendering':
 			case 'lists-keys':
 			case 'forms':
-				return <div style={{ padding: '2rem' }}>This concept is coming soon...</div>;
+				return null; // Interactive preview rendered by the lesson wrapper.
 			default:
 				return null;
 		}

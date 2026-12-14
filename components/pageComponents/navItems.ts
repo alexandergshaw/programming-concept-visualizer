@@ -46,12 +46,12 @@ export const programmingBasicsNavItems: SidebarItem[] = [
       { label: 'Sorting', value: 'sorting' },
     ],
   },
-  { label: 'membership operators', value: 'membership-operators' },
-  { label: 'boolean logic', value: 'boolean-logic' },
-  { label: 'none type', value: 'none-type' },
-  { label: 'string methods', value: 'string-methods' },
-  { label: 'linked lists', value: 'linked-lists' },
-  { label: 'searching algorithms', value: 'searching-algorithms' },
+  { label: 'Membership Operators', value: 'membership-operators' },
+  { label: 'Boolean Logic', value: 'boolean-logic' },
+  { label: 'None Type', value: 'none-type' },
+  { label: 'String Methods', value: 'string-methods' },
+  { label: 'Linked Lists', value: 'linked-lists' },
+  { label: 'Searching Algorithms', value: 'searching-algorithms' },
 ];
 
 export const pythonNavItems: SidebarItem[] = [
@@ -140,7 +140,7 @@ export const pythonNavItems: SidebarItem[] = [
       { label: 'Implement, Test, and Demonstrate a Feature', value: 'project-testing' },
     ],
   },
-  { label: 'len function', value: 'len-function' },
+  { label: 'len Function', value: 'len-function' },
 ];
 
 export const javascriptNavItems: SidebarItem[] = [
@@ -343,7 +343,7 @@ export const sqlNavItems: SidebarItem[] = [
       { label: 'Views', value: 'views' },
     ],
   },
-  { label: 'conditional filtering', value: 'conditional-filtering' },
+  { label: 'Conditional Filtering', value: 'conditional-filtering' },
 ];
 
 export const databasesNavItems: SidebarItem[] = [
@@ -405,7 +405,7 @@ export const databasesNavItems: SidebarItem[] = [
       { label: 'Scaling', value: 'scaling' },
     ],
   },
-  { label: 'database tables', value: 'database-tables' },
+  { label: 'Database Tables', value: 'database-tables' },
 ];
 
 export const cybersecurityNavItems: SidebarItem[] = [
@@ -590,22 +590,52 @@ export const projectManagementNavItems: SidebarItem[] = [
 ];
 
 export const javaNavItems: SidebarItem[] = [
-  { label: 'Java and Git', value: 'java-git' },
-  { label: 'Classes and Objects', value: 'objects' },
-  { label: 'Validation and Exceptions', value: 'validation' },
-  { label: 'Collections', value: 'collections' },
-  { label: 'Inheritance', value: 'inheritance' },
-  { label: 'Interfaces and Composition', value: 'interfaces' },
-  { label: 'Files', value: 'files' },
-  { label: 'Debugging and Tests', value: 'debugging' },
-  { label: 'SQL and Data Modeling', value: 'sql' },
-  { label: 'Database Persistence', value: 'persistence' },
-  { label: 'Events and Controls', value: 'events' },
-  { label: 'Accessible Interfaces', value: 'accessibility' },
-  { label: 'Queues and Waitlists', value: 'queues' },
-  { label: 'Usage Charts', value: 'rates' },
-  { label: 'Integration and Review', value: 'integration' },
-  { label: 'Scenario Testing and Release', value: 'release' },
+  {
+    label: 'Java Essentials', value: 'java-essentials',
+    children: [
+      { label: 'Java and Git', value: 'java-git' },
+      { label: 'Classes and Objects', value: 'objects' },
+      { label: 'Validation and Exceptions', value: 'validation' },
+    ],
+  },
+  {
+    label: 'Collections and Object Design', value: 'java-design',
+    children: [
+      { label: 'Collections', value: 'collections' },
+      { label: 'Inheritance', value: 'inheritance' },
+      { label: 'Interfaces and Composition', value: 'interfaces' },
+    ],
+  },
+  {
+    label: 'Files and Debugging', value: 'java-files',
+    children: [
+      { label: 'Files', value: 'files' },
+      { label: 'Debugging and Tests', value: 'debugging' },
+    ],
+  },
+  {
+    label: 'Databases', value: 'java-data',
+    children: [
+      { label: 'SQL and Data Modeling', value: 'sql' },
+      { label: 'Database Persistence', value: 'persistence' },
+    ],
+  },
+  {
+    label: 'Interactive Applications', value: 'java-apps',
+    children: [
+      { label: 'Events and Controls', value: 'events' },
+      { label: 'Accessible Interfaces', value: 'accessibility' },
+      { label: 'Queues and Waitlists', value: 'queues' },
+      { label: 'Usage Charts', value: 'rates' },
+    ],
+  },
+  {
+    label: 'Integration and Release', value: 'java-release',
+    children: [
+      { label: 'Integration and Review', value: 'integration' },
+      { label: 'Scenario Testing and Release', value: 'release' },
+    ],
+  },
 ];
 
 export const apiNavItems: SidebarItem[] = [
@@ -685,3 +715,19 @@ export const webNavItems = [
 ] as const satisfies SidebarItem[];
 
 export type WebConcept = (typeof webNavItems)[number]['children'][number]['value'];
+
+export const phpNavItems: SidebarItem[] = [
+  { label: 'PHP Basics', value: 'php-basics', children: [
+    { label: 'Strings and Numbers', value: 'php-strings' },
+    { label: 'Associative Arrays', value: 'php-arrays' },
+    { label: 'Default Values', value: 'php-defaults' },
+  ] },
+];
+
+export const typescriptNavItems: SidebarItem[] = [
+  { label: 'Type Checking', value: 'type-checking', children: [
+    { label: 'Type Annotations', value: 'annotations' },
+    { label: 'Union Type Narrowing', value: 'narrowing' },
+    { label: 'Optional Properties', value: 'optional-properties' },
+  ] },
+];

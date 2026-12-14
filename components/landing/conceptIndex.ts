@@ -7,11 +7,14 @@
 // navItems and the topic list, so pulling it into the landing bundle costs
 // nothing in page-component code.
 
+import { linuxNavItems } from '@/components/pageComponents/Linux/lessons';
 import type { SidebarItem } from '@/components/common/Sidebar';
 import type { TopicCategory } from './topics';
 import { topicNodes } from './topics';
 import {
   webNavItems,
+  typescriptNavItems,
+  phpNavItems,
   programmingBasicsNavItems,
   javaNavItems,
   apiNavItems,
@@ -45,6 +48,9 @@ export interface ConceptEntry {
 const navByTopic: Record<string, SidebarItem[]> = {
   'programming-basics': programmingBasicsNavItems,
   'web-development': webNavItems,
+  linux: linuxNavItems,
+  typescript: typescriptNavItems,
+  php: phpNavItems,
   java: javaNavItems,
   apis: apiNavItems,
   'data-science': scienceNavItems,

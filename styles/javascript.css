@@ -318,3 +318,29 @@
     z-index: 999;
   }
 }
+
+/* Keep the section and the selected lesson visible at a glance. */
+.js-sidebar .js-sidebar-title { font-size: 1.05rem; line-height: 1.25; text-transform: none; letter-spacing: -.02em; }
+.js-sidebar .js-nav-item, .js-sidebar .js-nav-subitem {
+  font-size: .9rem; line-height: 1.35; border-radius: 7px; padding: 9px 10px; gap: 8px;
+  transition: background .16s ease, color .16s ease; transform: none;
+}
+.js-sidebar .js-nav-item { font-weight: 650; }
+.js-sidebar .js-sublist { margin-left: 10px; padding-left: 8px; }
+.js-sidebar .js-sublist.expanded { max-height: none; }
+.js-sidebar .js-nav-subitem { font-size: .86rem; }
+.js-group-meta { display:flex; align-items:center; gap:8px; font-size:.72rem; font-variant-numeric:tabular-nums; opacity:.86; }
+.js-group-meta .chevron { font-size:1.3rem; line-height:1; }
+.js-nav-group[data-current] .js-sublist { border-left-color: var(--chrome-fg); }
+.js-sidebar .js-nav-list button:is(:hover,:focus-visible,[aria-current="page"]) {
+  color: var(--chrome-fg); background: color-mix(in srgb,var(--chrome-fg) 13%,transparent); transform:none;
+}
+.js-sidebar .js-nav-list button[aria-current="page"] {
+  font-weight:700; box-shadow:inset 3px 0 var(--chrome-fg);
+  background:color-mix(in srgb,var(--chrome-fg) 20%,transparent);
+}
+.js-sidebar .js-nav-list button:focus-visible { outline:2px solid var(--chrome-fg); outline-offset:-2px; }
+.js-content-inner { max-width: 1180px; margin-inline:auto; padding-bottom:3rem; }
+.js-page-body { min-width:0; }
+@media (max-width:900px) { .js-sidebar.open > div:first-child { padding-left:38px; } }
+@media (prefers-reduced-motion: reduce) { .js-sidebar, .js-sidebar * { transition:none !important; } }

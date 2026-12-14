@@ -1,0 +1,203 @@
+.article {
+  padding: 16px clamp(10px, 2vw, 24px) 60px;
+  max-width: 930px;
+  margin: auto;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  color: var(--ink);
+  container-type: inline-size;
+}
+.article h1 {
+  font-size: clamp(1.65rem, 5cqi, 2.6rem);
+  font-weight: 750;
+  line-height: 1.14;
+  letter-spacing: -0.03em;
+  margin: 8px 0;
+}
+.article small {
+  font:
+    700 0.77rem/1.6 var(--font-geist-mono),
+    monospace;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--info);
+}
+.article p {
+  margin: 8px 0 14px;
+}
+.article > p {
+  font-size: 1.18rem;
+}
+.article figure,
+.compare > div {
+  border: 1px solid var(--line-strong);
+  border-radius: 16px;
+  background: var(--paper-raised);
+  overflow: hidden;
+}
+.article figcaption,
+.actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 14px;
+}
+.article button {
+  font-size: 0.93rem;
+  cursor: pointer;
+  padding: 9px 13px;
+  border: 1px solid var(--line-strong);
+  border-radius: 9px;
+  font-weight: 650;
+  background: var(--paper-raised);
+}
+.article .main {
+  background: var(--accent);
+  color: var(--paper-raised);
+}
+.article button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.article button:hover:not(:disabled),
+.article button[aria-pressed='true'] {
+  border-color: var(--info);
+  color: var(--info);
+  background: var(--info-bg);
+  box-shadow: inset 0 0 0 1px;
+}
+.article :focus-visible {
+  outline: 3px solid var(--feature);
+  outline-offset: 2px;
+}
+.canvas {
+  background:
+    radial-gradient(var(--line) 0.9px, transparent 1px) 0 0/16px 16px,
+    linear-gradient(120deg, var(--info-bg), var(--paper-raised), var(--success-bg));
+  padding: 32px 12px;
+  border-top: 1px solid var(--line);
+}
+.term,
+.compare pre {
+  background: var(--code-bg);
+  color: var(--code-fg);
+  padding: 18px;
+}
+.term small {
+  color: var(--code-fg);
+  opacity: 0.8;
+}
+.article pre {
+  font:
+    500 clamp(0.83rem, 2.3cqi, 1rem)/1.6 var(--font-geist-mono),
+    monospace;
+  white-space: pre-wrap;
+  margin: 12px 0 0;
+  tab-size: 3;
+}
+.term pre span {
+  font-weight: bold;
+  color: lightgreen;
+}
+.term pre + pre {
+  border-top: 1px solid color-mix(in srgb, var(--code-fg) 20%, transparent);
+  padding-top: 12px;
+}
+.article figure p {
+  padding: 0 16px 6px;
+}
+.compare {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 324px), 1fr));
+  gap: 14px;
+  margin-top: 16px;
+}
+.compare > div {
+  padding: 16px;
+}
+.compare pre {
+  border-radius: 10px;
+  font-size: 0.86rem;
+}
+.article a {
+  display: block;
+  margin-top: 26px;
+  color: var(--info);
+  text-decoration: underline;
+}
+.rights,
+.clock {
+  display: flex;
+  gap: clamp(6px, 2cqi, 16px);
+  justify-content: center;
+  flex-wrap: wrap;
+}
+.rights > div,
+.clock span {
+  display: grid;
+  gap: 10px;
+  text-align: center;
+  padding: clamp(6px, 2cqi, 16px);
+  border: 1px solid var(--line-strong);
+  background: var(--paper-raised);
+  border-radius: 10px;
+}
+.rights code {
+  display: inline-block;
+  min-width: 1.5em;
+  border-radius: 5px;
+  margin: 1px;
+  background: var(--paper-sunken);
+}
+.rights code[data-active='true'],
+.clock span[data-active='true'] {
+  color: var(--success);
+  background: var(--success-bg);
+  box-shadow: inset 0 0 0 1px;
+}
+.builder {
+  margin: 24px 0;
+  padding: 18px;
+  border-radius: 14px;
+  background: var(--paper-raised);
+  border: 1px solid var(--line-strong);
+}
+.builder h3 {
+  font-size: 1.2rem;
+  font-weight: bold;
+}
+.builder output {
+  display: block;
+  margin: 18px 0;
+}
+.builder output code {
+  font-weight: bold;
+  font-size: 1.1rem;
+  color: var(--info);
+}
+.builder .rights > div {
+  flex: 1 1 110px;
+}
+.builder .rights button {
+  padding: 8px 6px;
+}
+.article .jump {
+  font-size: 0.93rem;
+  display: inline-block;
+  margin: 0 0 12px;
+}
+@container (max-width:430px) {
+  .builder .rights > div {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    flex: 1 1 100%;
+  }
+  .builder .rights b {
+    flex-basis: 100%;
+  }
+  .builder .rights button {
+    flex: 1;
+    font-size: 0.82rem;
+  }
+}

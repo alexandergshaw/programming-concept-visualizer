@@ -56,7 +56,7 @@ describe('PythonPage navigation', () => {
 
   it('navigates and renders content when a topic is chosen', () => {
     render(<PythonPage />);
-    fireEvent.click(screen.getByText('Polymorphism'));
+    fireEvent.click(screen.getByRole('button', { name: 'Polymorphism' }));
     expect(mockPush).toHaveBeenCalledWith('/languages/python?concept=polymorphism');
     expect(screen.queryByText(/select a topic/i)).toBeNull();
   });

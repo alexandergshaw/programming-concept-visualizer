@@ -32,6 +32,7 @@ export interface TopicLink {
 }
 
 export const topicNodes: TopicNode[] = [
+  { id:'linux', label:'Linux', type:'Systems and Administration', route:'/skills/linux', category:'foundation' },
   { id: 'web-development', label: 'Web Development', type: 'HTML, CSS and JavaScript', route: '/languages/html', category: 'web' },
   { id: 'apis', label: 'APIs', type: 'HTTP and JSON', route: '/skills/apis', category: 'web' },
   { id: 'data-science', label: 'Data Science', type: 'Analysis and Interpretation', route: '/skills/data-science', category: 'data' },
@@ -39,6 +40,8 @@ export const topicNodes: TopicNode[] = [
   { id: 'java', label: 'Java', type: 'Programming Language', route: '/languages/java', category: 'language' },
   { id: 'python', label: 'Python', type: 'Programming Language', route: '/languages/python', category: 'language' },
   { id: 'javascript', label: 'JavaScript', type: 'Programming Language', route: '/languages/javascript', category: 'language' },
+  { id: 'typescript', label: 'TypeScript', type: 'Types and Narrowing', route: '/languages/typescript', category: 'language' },
+  { id: 'php', label: 'PHP', type: 'Server-Side Programming', route: '/languages/php', category: 'language' },
   { id: 'react', label: 'React', type: 'Library', route: '/languages/react', category: 'web' },
   { id: 'sql', label: 'SQL', type: 'Query Language', route: '/languages/sql', category: 'data' },
   { id: 'databases', label: 'Databases', type: 'Topic', route: '/skills/databases', category: 'data' },
@@ -49,6 +52,9 @@ export const topicNodes: TopicNode[] = [
 ];
 
 export const topicLinks: TopicLink[] = [
+  { source:'linux',target:'programming-basics' },
+  { source:'linux',target:'cybersecurity' },
+  { source:'linux',target:'sql' },
   ...['apis', 'javascript', 'website-management', 'react'].map(target => ({ source: 'web-development', target })),
   { source: 'apis', target: 'java' },
   { source: 'apis', target: 'python' },
@@ -63,6 +69,9 @@ export const topicLinks: TopicLink[] = [
   { source: 'programming-basics', target: 'software-testing' },
   { source: 'python', target: 'javascript' },
   { source: 'python', target: 'databases' },
+  { source: 'javascript', target: 'typescript' },
+  { source: 'php', target: 'web-development' },
+  { source: 'php', target: 'databases' },
   { source: 'javascript', target: 'react' },
   { source: 'javascript', target: 'databases' },
   { source: 'javascript', target: 'software-testing' },
