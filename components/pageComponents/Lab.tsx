@@ -1,5 +1,7 @@
 'use client';
 
+import Reading, { PracticeGuide } from '@/components/instruction/Reading';
+import notes from '@/components/instruction/data-science';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 import { Button, Stack, TextField, useTheme } from '@mui/material';
@@ -56,9 +58,10 @@ function Activity({id,title}:{id:string,title:string}){
   const change=(s:string)=>{setInput(s);setResult(null)};
   return <article style={{margin:'auto',maxWidth:780,padding:'1rem 1.15rem 3rem',lineHeight:1.6,overflowWrap:'anywhere'}}>
     <h1 style={{fontSize:'1.65rem',fontWeight:700}}>{title}</h1>
-    <strong>{question}</strong>
     <Section title="How It Works" fragmentId="how-it-works"><p>{explanation}</p></Section>
     <Section title="Interactive Example" fragmentId="interactive-example">
+      <Reading note={notes[id]} />
+      <strong>{question}</strong>
       <p>Predict the result, then run this local simulation. Change one input to test your prediction.</p>
       <LabGraphic id={id} raw={input} result={result}/>
       <form onSubmit={e=>{e.preventDefault();setResult(compute(id,input))}}>
@@ -73,7 +76,8 @@ function Activity({id,title}:{id:string,title:string}){
         {result.lines.map((s,i)=><pre style={{whiteSpace:'pre-wrap',paddingBlock:5}} key={i}>{s}</pre>)}
       </div>}</div>
     </Section>
-    <Section title="Try It Yourself" fragmentId="try-it-yourself"><p>{practice}</p></Section>
+    <Section title="Try It Yourself" fragmentId="try-it-yourself">
+      <PracticeGuide note={notes[id]} /><p>{practice}</p></Section>
   </article>;
 }
 export default function Lab({topic}:{topic:'apis'|'data-science'}){

@@ -51,7 +51,7 @@ function locateHeading(content: HTMLElement, hash: string) {
   try {
     const target = document.getElementById(decodeURIComponent(hash.slice(1)));
     if (!target || !content.contains(target) || !target.matches(anchorSelector)) return null;
-    return target.matches(headingSelector) ? target : target.querySelector<HTMLElement>(headingSelector) ?? target;
+    return target.matches(headingSelector) || target.hasAttribute('tabindex') ? target : target.querySelector<HTMLElement>(headingSelector) ?? target;
   } catch {
     return null;
   }

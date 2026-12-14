@@ -206,7 +206,7 @@ export default function Sidebar({ title, items, onSelect, defaultOpen = [], acti
               >
                 <span>{item.label}</span>
                 {item.children && (
-                  <span className="js-group-meta" aria-hidden="true"><span>{item.children.length}</span><span className={`chevron ${isOpen ? 'rotate' : ''}`}>›</span></span>
+                  <span aria-hidden="true" className={`chevron ${isOpen ? 'rotate' : ''}`}>›</span>
                 )}
               </button>
 

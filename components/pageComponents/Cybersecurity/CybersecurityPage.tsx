@@ -1,5 +1,6 @@
 'use client';
 
+import notes from '@/components/instruction/cybersecurity';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import PageWrapper from '../../common/PageWrapper';
@@ -148,7 +149,7 @@ export default function CybersecurityPage() {
   };
 
   return (
-    <PageWrapper
+    <PageWrapper notes={notes}
       pageTitle="Cybersecurity"
       navItems={navItems}
       defaultOpen={[

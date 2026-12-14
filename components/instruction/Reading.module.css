@@ -1,0 +1,65 @@
+.reading,
+.cue {
+  font-size: 1rem;
+  font-weight: 400;
+  line-height: 1.58;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+.reading {
+  margin: 1rem auto 1.35rem;
+  max-width: 960px;
+}
+.reading h1 {
+  font-size: clamp(1.6rem, 3vw, 2.25rem);
+  line-height: 1.2;
+  font-weight: 750;
+  margin: 0 0 0.75rem;
+}
+.rule {
+  font-size: 1.06rem;
+}
+.worked {
+  margin: 0.85rem 0;
+  padding: 0.8rem 1rem;
+  border-radius: 0 10px 10px 0;
+  border-inline-start: 4px solid var(--info);
+  background: color-mix(in srgb, var(--info) 8%, var(--paper-raised));
+}
+.cue {
+  margin: 0.85rem 0;
+}
+.cue strong,
+.worked strong {
+  display: block;
+  font-weight: 720;
+  font-size: 0.92rem;
+  margin-bottom: 0.15rem;
+}
+.reading code,
+.cue code {
+  color: var(--ink);
+  font-size: 0.94em;
+  white-space: pre-wrap;
+  font-family: ui-monospace, monospace;
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
+  border-radius: 0.23rem;
+  padding: 0.08em 0.22em;
+}
+.linked {
+  display: none;
+}
+:global(.topic-section-anchor):has(> div > :target) > div > .linked {
+  display: block;
+}
+
+/* Keep the cue in normal reading order. Restore the full example when
+   course links open directly at the practice question. */
+.practice .rule,
+.practice .worked {
+  display: none;
+}
+:global(.topic-section-anchor):has(> div > :target) .practice :is(.rule, .worked) {
+  display: block;
+}

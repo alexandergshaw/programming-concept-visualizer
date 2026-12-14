@@ -1,5 +1,7 @@
 'use client';
 
+import Reading, { PracticeGuide } from '@/components/instruction/Reading';
+import notes from '@/components/instruction/java';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 import { Button, Stack, useTheme } from '@mui/material';
@@ -21,15 +23,16 @@ function Example({ lesson }: { lesson: typeof examples[number] }) {
   return <article style={{maxWidth:820,margin:'0 auto',padding:'1rem clamp(.8rem,3vw,2rem) 4rem',lineHeight:1.65,overflowWrap:'anywhere'}}>
     <small style={{letterSpacing:'0.1em',fontWeight:700}}>JAVA · {index+1} OF {examples.length}</small>
     <h1 style={{fontSize:'clamp(1.65rem,4vw,2.5rem)',lineHeight:1.2,marginBlock:12,fontWeight:700}}>{lesson.title}</h1>
-    <p style={{fontSize:'1.18rem'}}>{lesson.question}</p>
     <Section title="How It Works" fragmentId="how-it-works">
       <p>{lesson.explanation}</p>
-      <p style={{marginBlock:12}}><strong>Before you trace</strong> · Read the snippet and write down the first value you expect to change. {index===8||index===9?'This example uses SQLite.':'The snippet focuses on one idea. Imports and surrounding class or method setup are omitted.'}</p>
+      {(index===8||index===9) && <p>This example uses SQLite.</p>}
     </Section>
     <Section title="Interactive Example" fragmentId="interactive-example">
+      <Reading note={notes[lesson.id]} />
+      <p style={{fontSize:'1.18rem'}}>{lesson.question}</p>
       <TraceBoard lesson={lesson} step={step}/>
       <div aria-live="polite">
-        {step<0 && <p>Predict the first step, then select <b>Reveal Step 1</b>. After each step, pause and predict what comes next.</p>}
+        {step<0 && <p>Start at the first executable line. Select <b>Reveal Step 1</b> to see its effect.</p>}
         {lesson.steps.map(([state,note],i)=>i===step&&<div key={i} style={{padding:14,border:edge,borderLeft:'5px solid '+(i===step?accent:theme.palette.divider),borderRadius:8,marginBottom:10}}><p>{note}</p>
         {lesson.id==='rates'&&i<2&&<meter aria-label={state} min={0} max={100} value={i?40:50} style={{width:'100%',height:28}}/>}</div>)}
       </div>
@@ -45,6 +48,10 @@ function Example({ lesson }: { lesson: typeof examples[number] }) {
       </Stack>
     </Section>
     <Section title="Try It Yourself" fragmentId="try-it-yourself">
+      <PracticeGuide note={notes[lesson.id]} />
+      <details style={{marginBottom:12}}><summary style={{cursor:'pointer'}}>Review the Original Code</summary>
+        <pre style={{whiteSpace:'pre-wrap',padding:12,background:'var(--code-bg)',color:'var(--code-fg)'}}><code>{lesson.code}</code></pre>
+      </details>
       <p><strong>{lesson.check}</strong></p>
       <Stack gap={1} my={2}>{lesson.choices.map((c,i)=><Button variant={choice===i?'contained':'outlined'} key={c} aria-pressed={choice===i} onClick={()=>setChoice(i)} sx={{textTransform:'none',justifyContent:'flex-start',textAlign:'left',padding:1.3}}>{String.fromCharCode(65+i)}. {c}</Button>)}</Stack>
       <div role="status">{choice!==null&&<p style={{border:edge,padding:14,borderRadius:8}}><strong>{choice===lesson.answer?'Correct. ':'Take another look. '}</strong>{lesson.why} {choice!==lesson.answer&&'Trace the changed input and choose again.'}</p>}</div>

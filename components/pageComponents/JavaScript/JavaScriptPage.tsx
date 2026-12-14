@@ -1,5 +1,6 @@
 'use client';
 
+import notes from '@/components/instruction/javascript';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import PageWrapper from '../../common/PageWrapper';
@@ -136,7 +137,7 @@ export default function JavaScriptPage() {
   }
 
   return (
-    <PageWrapper pageTitle={'JavaScript'} navItems={navItems} defaultOpen={[]} handleSelect={handleSelect} activeValue={selectedConcept || undefined}>
+    <PageWrapper notes={notes} pageTitle={'JavaScript'} navItems={navItems} defaultOpen={[]} handleSelect={handleSelect} activeValue={selectedConcept || undefined}>
       {selectedConcept ? (
         <>
           {renderContent(selectedConcept)}

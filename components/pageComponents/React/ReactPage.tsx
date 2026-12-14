@@ -1,5 +1,6 @@
 'use client';
 
+import notes from '@/components/instruction/react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import PageWrapper from '../../common/PageWrapper';
@@ -45,7 +46,7 @@ export default function ReactPage() {
 	};
 
 	return (
-		<PageWrapper
+		<PageWrapper notes={notes}
 			pageTitle='React'
 			navItems={navItems}
 			defaultOpen={[]}

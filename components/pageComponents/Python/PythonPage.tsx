@@ -1,5 +1,6 @@
 'use client';
 
+import notes from '@/components/instruction/python';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import PageWrapper from '../../common/PageWrapper';
@@ -48,7 +49,7 @@ export default function PythonPage() {
 	const renderContent = (concept: string | null) => {
 		if (concept) {
 			const trace = pythonTraces.get(concept);
-			if (trace) return <PythonTraceConcept key={concept} trace={trace} />;
+			if (trace) return <PythonTraceConcept key={concept} trace={trace} note={notes[concept]} />;
 		}
 
 		switch (concept) {
@@ -121,7 +122,7 @@ export default function PythonPage() {
 	};
 
 	return (
-		<PageWrapper
+		<PageWrapper notes={selectedConcept && pythonTraces.has(selectedConcept) ? undefined : notes}
 			pageTitle={'Python'}
 			navItems={navItems}
 			defaultOpen={[]}

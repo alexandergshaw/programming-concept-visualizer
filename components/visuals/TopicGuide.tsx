@@ -3,6 +3,8 @@ import TopicArt from './TopicArt';
 import s from './Studio.module.css';
 
 const introductions: Record<string, string> = {
+  php: 'Follow a value through a PHP script, from its first assignment to the text a server sends back.',
+  typescript: 'Check the types a function accepts and see how it handles different inputs.',
   python: 'Draw a path, follow a loop, or see what a function returns.',
   javascript: 'Follow values through code and see how a browser responds to events.',
   react: 'Change a component’s inputs and see the interface update.',
@@ -40,16 +42,13 @@ export default function TopicGuide({
       </div>
       <h2 style={{ fontWeight: 700, fontSize: '1.2rem', marginTop: 24 }}>Select a Topic</h2>
       <div className={s.groups}>
-        {groups.map((group, i) => (
+        {groups.map((group) => (
           <section key={group.value}>
-            <h2>
-              <span>{String(i + 1).padStart(2, '0')}</span>
-              {group.label}
-            </h2>
+            <h2>{group.label}</h2>
             {group.children?.map((lesson) => (
               <button key={lesson.value} onClick={() => handleSelect(lesson.value)}>
                 {lesson.label}
-                <span aria-hidden="true">↗</span>
+                <span aria-hidden="true">›</span>
               </button>
             ))}
           </section>

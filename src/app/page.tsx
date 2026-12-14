@@ -5,7 +5,6 @@ import { Box, Typography, Container, InputBase, IconButton, Chip } from '@mui/ma
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faPhp, faLinux, faJava, faHtml5, faJs, faPython, faReact } from '@fortawesome/free-brands-svg-icons';
 import {
-  faCode,
   faChartColumn,
   faPlug,
   faGraduationCap,
@@ -20,7 +19,7 @@ import CodeIcon from '@mui/icons-material/Code';
 import SearchIcon from '@mui/icons-material/Search';
 import CloseIcon from '@mui/icons-material/Close';
 import React, { useState, useEffect, useRef } from 'react';
-import TopicArt from '@/components/visuals/TopicArt';
+import TypeScriptLogo from '@/components/common/TypeScriptLogo';
 import SettingsMenu from '@/components/common/SettingsMenu';
 import {
   topicNodes,
@@ -37,7 +36,6 @@ const iconById: Record<string, IconDefinition> = {
   'web-development': faHtml5,
   linux: faLinux,
   php: faPhp,
-  typescript: faCode,
   java: faJava,
   apis: faPlug,
   'data-science': faChartColumn,
@@ -123,15 +121,11 @@ export default function LandingPage() {
           cursor: 'pointer',
           display: 'flex',
           alignItems: 'center',
-          gap: 1.5,
-          p: 1.8,
-          minWidth: 0,
-          minHeight: 115,
-          borderRadius: 3,
+          gap: 1.2,
+          p: 1.2,
+          borderRadius: 2,
           border: '1px solid var(--line)',
-          background: 'linear-gradient(125deg, var(--paper-raised) 35%, color-mix(in srgb, '+tileColor+' 7%, var(--paper-raised)))',
-          '& > svg': {width:'32%', maxWidth:120, height:'auto', flexShrink:0, transition:'transform .3s ease'},
-          '@media (prefers-reduced-motion:no-preference)':{'&:is(:hover,:focus-visible) > svg':{transform:'scale(1.07) translateY(-2px)'}},
+          background: 'var(--paper-raised)',
           transition: 'border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease',
           outline: 'none',
           '&:hover, &:focus-visible': {
@@ -141,21 +135,22 @@ export default function LandingPage() {
           },
         }}
       >
-        <TopicArt topic={node.id}/>
+        <Box sx={{ color: tileColor, fontSize: 20, width: 24, flexShrink: 0, textAlign: 'center' }}>
+          {node.id === 'typescript' ? <TypeScriptLogo /> : <FontAwesomeIcon icon={iconById[node.id]} />}
+        </Box>
         <Box sx={{ minWidth: 0 }}>
-          <Box sx={{color:tileColor, fontSize:17, mb:0.5}} aria-hidden="true">
-            <FontAwesomeIcon icon={iconById[node.id]} />
-          </Box>
           <Typography
             sx={{
               fontWeight: 600,
               color: 'var(--ink)',
-              fontSize: '1.02rem', lineHeight: 1.24, overflowWrap: 'anywhere', mb: .35,
+              fontSize: '0.9rem',
+              lineHeight: 1.15,
+              overflowWrap: 'anywhere',
             }}
           >
             {q ? highlight(node.label, q) : node.label}
           </Typography>
-          <Typography sx={{ color: 'var(--ink-soft)', fontSize: '0.8rem', lineHeight: 1.25 }}>
+          <Typography sx={{ color: 'var(--ink-soft)', fontSize: '0.72rem', lineHeight: 1.2 }}>
             {node.type}
           </Typography>
         </Box>
@@ -165,7 +160,7 @@ export default function LandingPage() {
 
   const tileGridSx = {
     display: 'grid',
-    gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,290px),1fr))',
+    gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)', md: 'repeat(3, 1fr)', lg: 'repeat(4, 1fr)' },
     gap: 1.5,
   } as const;
 

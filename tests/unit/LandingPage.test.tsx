@@ -1,3 +1,4 @@
+import { topicNodes } from '@/components/landing/topics';
 import LandingPage from '@/src/app/page';
 import { render, screen, fireEvent } from '@testing-library/react';
 
@@ -6,13 +7,22 @@ jest.mock('next/navigation', () => ({
   useRouter: () => ({ push: mockPush }),
 }));
 
-// The landing page shows a Loader briefly before revealing the tiles, so the
-// assertions wait for a tile to appear (findBy polls past the timeout).
 const FIND = { timeout: 3000 } as const;
 
 describe('LandingPage behavior', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+  });
+
+  it('renders one logo per topic with no secondary illustration', () => {
+    render(<LandingPage />);
+    for (const node of topicNodes) {
+      const card = screen.getByText(node.label).closest('[role="button"]')!;
+      expect(card.querySelectorAll('svg')).toHaveLength(1);
+      if (['php', 'java', 'python', 'react', 'typescript', 'linux'].includes(node.id)) {
+        expect(card.querySelector('svg')).toHaveAttribute('data-icon', node.id);
+      }
+    }
   });
 
   it('renders the topic cards after loading', async () => {

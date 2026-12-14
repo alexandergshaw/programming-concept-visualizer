@@ -1,7 +1,8 @@
 'use client';
 
+import TypeScriptLogo from './TypeScriptLogo';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faLinux, faHtml5, faPython, faJava, faJs, faReact } from '@fortawesome/free-brands-svg-icons';
+import { faPhp, faLinux, faHtml5, faPython, faJava, faJs, faReact } from '@fortawesome/free-brands-svg-icons';
 import { faDatabase, faGraduationCap, faBug, faSitemap, faShieldHalved } from '@fortawesome/free-solid-svg-icons';
 import type { IconDefinition } from '@fortawesome/fontawesome-svg-core';
 import { useThemePreference } from './settings';
@@ -16,6 +17,7 @@ interface Entry {
 function resolve(title: string): Entry | null {
   const t = title.toLowerCase();
   if (t === 'web development') return { icon: faHtml5, color: 'var(--chrome-fg)' };
+  if (t === 'php') return { icon: faPhp, color: 'var(--chrome-fg)' };
   if (t === 'linux') return { icon: faLinux, color: 'var(--chrome-fg)' };
   if (t === 'java') return { icon: faJava, color: '#faac70' };
   if (t.includes('python')) return { icon: faPython, color: '#5a9fd4' };
@@ -32,6 +34,7 @@ function resolve(title: string): Entry | null {
 
 export default function TechIcon({ title }: { title: string }) {
   const [theme] = useThemePreference();
+  if (title === 'TypeScript') return <TypeScriptLogo />;
   const entry = resolve(title);
   if (!entry) return null;
   // In the terminal theme everything is monochrome phosphor green (with glow);

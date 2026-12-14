@@ -1,3 +1,5 @@
+import Reading, { PracticeGuide } from '@/components/instruction/Reading';
+import notes from '@/components/instruction/apis';
 import { useState } from 'react';
 import { Path } from '../visuals/Studio';
 import Section from '../common/Section';
@@ -118,11 +120,12 @@ export default function ApiLab({ id, title, embed }: { id: string; title: string
     <article className={s.lab}>
       <span className={s.kicker}>APIs · {index + 1} / 5</span>
       <h1>{title}</h1>
-      <p className={s.lead}>{question}</p>
       <Section title="How It Works" fragmentId="how-it-works">
         <p>{intro}</p>
       </Section>
       <Section title="Interactive Example" fragmentId="interactive-example">
+        <Reading note={notes[id]} />
+        <p className={s.lead}>{question}</p>
         <p>
           Predict the{' '}
           {retry
@@ -408,6 +411,7 @@ export default function ApiLab({ id, title, embed }: { id: string; title: string
         </figure>
       </Section>
       <Section title="Try It Yourself" fragmentId="try-it-yourself">
+      <PracticeGuide note={notes[id]} />
         <p>
           <strong>{challenge[0]}</strong>
         </p>

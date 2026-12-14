@@ -1,5 +1,6 @@
 'use client';
 
+import notes from '@/components/instruction/project-management';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import PageWrapper from '../../common/PageWrapper';
@@ -135,7 +136,7 @@ export default function ProjectManagementPage() {
   };
 
   return (
-    <PageWrapper
+    <PageWrapper notes={notes}
       pageTitle="Project Management"
       navItems={navItems}
       defaultOpen={['getting-started', 'week1-intro', 'week2-strategy', 'week3-org-structures', 'week4-scope', 'ways-of-working', 'delivering-the-work']}

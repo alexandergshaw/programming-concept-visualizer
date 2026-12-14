@@ -1,5 +1,7 @@
 'use client';
 
+import Reading from '@/components/instruction/Reading';
+import notes from '@/components/instruction/web-development';
 import { useState, type ComponentType } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import PageWrapper from '../common/PageWrapper';
@@ -38,7 +40,10 @@ export default function HtmlPage({ initial = 'request' }: { initial?: WebConcept
         <button type="button" className={s.reset} onClick={() => setReset(n => n + 1)}>↺ Reset</button>
       </header>
       <h1>{lesson.label}</h1>
-      <Example key={lesson.value + reset} />
+      <div id="interactive-example" data-lesson-anchor="" tabIndex={-1}>
+        <Reading note={notes[lesson.value]} />
+        <Example key={lesson.value + reset} />
+      </div>
       {!embed && <nav className={s.footer} aria-label="Other web lessons">
         {index > 0 && <button onClick={() => select(lessons[index - 1].value)}>← {lessons[index - 1].label}</button>}
         {index < lessons.length - 1

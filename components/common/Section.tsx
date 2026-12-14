@@ -1,3 +1,4 @@
+import { LinkedReading } from "../instruction/Reading";
 import { Typography } from "@mui/material";
 import { Box } from "@mui/system";
 
@@ -47,6 +48,7 @@ export default function Section(props: SectionProps) {
                 </Typography>
             )}
             <div className={props.className}>
+                {(fragmentId === "interactive-example" || fragmentId === "try-it-yourself") && <LinkedReading />}
                 {props.children}
             </div>
         </Box>

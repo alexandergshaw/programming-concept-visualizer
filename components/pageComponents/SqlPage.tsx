@@ -1,5 +1,6 @@
 'use client';
 
+import notes from '@/components/instruction/sql';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import PageWrapper from '../common/PageWrapper';
@@ -120,7 +121,7 @@ export default function SqlPage() {
   };
 
   return (
-    <PageWrapper
+    <PageWrapper notes={notes}
       pageTitle={'SQL'}
       navItems={navItems}
       defaultOpen={[]}

@@ -1,5 +1,6 @@
 'use client';
 
+import notes from '@/components/instruction/programming-basics';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import PageWrapper from '../../common/PageWrapper';
@@ -135,7 +136,7 @@ export default function ProgrammingBasicsPage() {
 	};
 
 	return (
-		<PageWrapper
+		<PageWrapper notes={notes}
 			pageTitle="Programming Basics"
 			navItems={navItems}
 			defaultOpen={['how-computers-run-programs', 'how-we-design-programs']}

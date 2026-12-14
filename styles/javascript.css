@@ -329,8 +329,7 @@
 .js-sidebar .js-sublist { margin-left: 10px; padding-left: 8px; }
 .js-sidebar .js-sublist.expanded { max-height: none; }
 .js-sidebar .js-nav-subitem { font-size: .86rem; }
-.js-group-meta { display:flex; align-items:center; gap:8px; font-size:.72rem; font-variant-numeric:tabular-nums; opacity:.86; }
-.js-group-meta .chevron { font-size:1.3rem; line-height:1; }
+.js-sidebar .js-nav-item .chevron { font-size:1.3rem; line-height:1; }
 .js-nav-group[data-current] .js-sublist { border-left-color: var(--chrome-fg); }
 .js-sidebar .js-nav-list button:is(:hover,:focus-visible,[aria-current="page"]) {
   color: var(--chrome-fg); background: color-mix(in srgb,var(--chrome-fg) 13%,transparent); transform:none;

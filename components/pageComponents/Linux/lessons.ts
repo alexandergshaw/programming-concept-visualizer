@@ -14,7 +14,7 @@ export const sections = [
     lesson(
       'hardware',
       'Hardware and System Architecture',
-      'Which part of the system tells you how many tasks can run at once?',
+      'Which reading tells you how many instruction streams can run at once?',
       'Hardware → Kernel → Inventory',
       [
         'CPU',
@@ -268,7 +268,7 @@ export const sections = [
     lesson(
       'packages',
       'Debian, RPM and YUM Packages',
-      'Which tool knows the installed package version?',
+      'Where does each package manager show the installed version?',
       'Repository → Package manager → Installed files',
       [
         'Debian',
@@ -344,7 +344,7 @@ export const sections = [
     lesson(
       'processes',
       'Processes and Job Control',
-      'How do you distinguish a waiting process from a running one?',
+      'How do the state letters distinguish a waiting process from a stopped one?',
       'Shell → Process ID → State',
       [
         'Waiting',
@@ -865,8 +865,8 @@ export const sections = [
     ),
   ),
 ];
-export const linuxNavItems = sections.map(({ level, name, items }) => ({
-  label: (level === 1 ? 'Linux I · ' : 'Linux II · ') + name,
+export const linuxNavItems = sections.map(({ name, items }) => ({
+  label: name,
   value: 'linux-' + items[0].id,
   children: items.map(({ title, id }) => ({ label: title, value: id })),
 }));

@@ -10,8 +10,7 @@ export default function ModeBuilder({ initial }: { initial: number[] }) {
     <section className={s.builder}>
       <h3>Build a Permission Mode</h3>
       <p>
-        Try giving the group write access while keeping the file private from others. Toggle any permission to
-        see its value.
+        Each column adds read (4), write (2) and execute (1) independently. Read plus write gives 6. Give the group write access while leaving the last column at 0.
       </p>
       <div className={s.rights}>
         {mask.map((bits, i) => (

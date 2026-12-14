@@ -70,7 +70,6 @@
   gap: 10px;
   padding: 6px 0 13px;
 }
-.groups h2 span,
 .eyebrow {
   font:
     700 0.75rem/1.45 var(--font-geist-mono),
@@ -94,6 +93,8 @@
   cursor: pointer;
 }
 .groups button span {
+  font-size: 1.3rem;
+  line-height: 1;
   color: var(--info);
 }
 .groups button:is(:hover, :focus-visible) {
@@ -779,3 +780,13 @@
   grid-column: 2;
   text-align: center;
 }
+
+.source {
+  display:grid;
+  grid-template-columns: repeat(auto-fit,minmax(min(100%,230px),1fr));
+  gap:12px;
+  margin-block:8px;
+}
+.source :is(td, th, caption) { padding-block:4px; }
+.studio figcaption > * { min-width:0; }
+.studio figcaption .code { margin-block:6px; border-radius:8px; }

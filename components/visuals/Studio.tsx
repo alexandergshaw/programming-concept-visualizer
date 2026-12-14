@@ -10,13 +10,31 @@ interface Props {
   children: ReactNode;
   note: ReactNode;
   code?: string;
+  evidence?: ReactNode;
   result?: ReactNode;
 }
-export function Studio({ title, question, options, value, onChange, children, note, code, result }: Props) {
+export function Studio({
+  title,
+  question,
+  options,
+  value,
+  onChange,
+  children,
+  note,
+  code,
+  result,
+  evidence,
+}: Props) {
   return (
     <figure className={s.studio} aria-label={title} data-no-permalink>
       <figcaption>
         <span className={s.eyebrow}>{title}</span>
+        {evidence}
+        {code && (
+          <pre className={s.code}>
+            <code>{code}</code>
+          </pre>
+        )}
         <strong>{question}</strong>
       </figcaption>
       <div className={s.choices} role="group" aria-label={question}>
@@ -29,11 +47,6 @@ export function Studio({ title, question, options, value, onChange, children, no
       <div className={s.scene} data-visual-scene="">
         {children}
       </div>
-      {code && (
-        <pre className={s.code}>
-          <code>{code}</code>
-        </pre>
-      )}
       <div className={s.answer} aria-live="polite" aria-atomic="true">
         {result !== undefined && <b>{result}</b>}
         <span>{note}</span>

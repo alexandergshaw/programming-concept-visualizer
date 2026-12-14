@@ -13,7 +13,7 @@ type LabProps = {
 export function Lab({ question, controls, children, result, steps, further }: LabProps) {
   return <>
     <p className={s.question}>{question}</p>
-    <section className={s.lab} aria-label="Interactive example" id="interactive-example" data-lesson-anchor="">
+    <section className={s.lab} aria-label="Interactive example">
       <div className={s.controls}>{controls}</div>
       <div className={s.canvas}>{children}</div>
       <div className={s.result} role="status" aria-atomic="true">{result}</div>

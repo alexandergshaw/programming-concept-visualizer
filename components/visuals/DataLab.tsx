@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Studio } from './Studio';
+import { Path, Studio } from './Studio';
 import s from './Studio.module.css';
 type RecordRow = Record<string, string | number>;
 const scores: RecordRow[] = [
@@ -195,7 +195,7 @@ function query(id: string, b: boolean): Query {
   return [
     'SELECT * FROM scores',
     scores,
-    'Start with three records. Team A appears twice. Predict which rows and columns will remain.',
+    'The source has three records. Team A appears twice. Compare the result with the original IDs.',
   ];
 }
 
@@ -236,7 +236,9 @@ function Table({
 
 export function SqlLab({ id, title }: { id: string; title: string }) {
   const [v, set] = useState(0);
-  const [sql, result, why] = query(id, !!v);
+  const [, result, why] = query(id, !!v);
+  const source = query(id === 'null' ? 'null' : 'select', false)[1];
+  const creating = id === 'create-table';
   const joins = ['inner-join', 'outer-joins', 'keys', 'union'].includes(id);
   const ops = [
     'insert',
@@ -263,26 +265,48 @@ export function SqlLab({ id, title }: { id: string; title: string }) {
           ? ['Pending', 'Roll back']
           : id === 'outer-joins'
             ? ['Inner join', 'Left join']
-            : ['Source', 'Apply ' + title]
+            : creating
+              ? ['Before', 'Create table']
+              : ['Source', 'Apply ' + title]
       }
       value={v}
       onChange={set}
-      code={sql}
-      note={why}
+      evidence={
+        creating ? (
+          <span>Start with an empty database.</span>
+        ) : (
+          <div className={s.source}>
+            <Table
+              name="scores"
+              rows={source}
+              selected={
+                v && result[0].id !== undefined && !ops ? (r) => result.some((x) => x.id === r.id) : undefined
+              }
+            />
+            {(joins || id === 'databases-tables') && <Table rows={teams} name="teams" />}
+          </div>
+        )
+      }
+      code={query(id, true)[0]}
+      note={
+        creating && !v
+          ? 'The table does not exist yet. Check the column names and types in its definition.'
+          : why
+      }
       result={
         v && id === 'constraints' ? 'Duplicate key' : v && id === 'create-table' ? 'Empty table' : undefined
       }
     >
-      <div className={s.tables}>
-        <div>
-          <Table
-            name="scores"
-            rows={query(id === 'null' ? 'null' : 'select', false)[1]}
-            selected={v && result[0].id !== undefined ? (r) => result.some((x) => x.id === r.id) : undefined}
-          />
-          {joins && <Table rows={teams} name="teams" />}
-        </div>
-        <span aria-hidden="true">→</span>
+      {!v && id !== 'transactions' && id !== 'outer-joins' ? (
+        <Path
+          nodes={
+            creating
+              ? ['Empty database', 'Define columns', 'New table']
+              : [joins ? 'Match keys' : 'Read source', 'Apply statement', 'Inspect result']
+          }
+          focus={0}
+        />
+      ) : (
         <Table
           rows={result}
           name={
@@ -294,10 +318,14 @@ export function SqlLab({ id, title }: { id: string; title: string }) {
                     views: 'View contents',
                   } as Record<string, string>
                 )[id] || 'Table after statement'
-              : 'Result'
+              : !v
+                ? id === 'transactions'
+                  ? 'Pending changes'
+                  : 'Inner join result'
+                : 'Result'
           }
         />
-      </div>
+      )}
     </Studio>
   );
 }
@@ -466,6 +494,12 @@ export function DatabaseLab({ id, title }: { id: string; title: string }) {
   return (
     <Studio
       title={title}
+      evidence={
+        <span>
+          Team codes are A for Oak, B for Ash and C for Elm. The original scores are A with 4 points, B with 8
+          and A with 6.
+        </span>
+      }
       question={q}
       options={[a, b]}
       value={v}

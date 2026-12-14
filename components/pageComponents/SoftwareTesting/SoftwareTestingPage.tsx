@@ -1,5 +1,6 @@
 'use client';
 
+import notes from '@/components/instruction/software-testing';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import PageWrapper from '../../common/PageWrapper';
@@ -37,7 +38,7 @@ export default function SoftwareTestingPage() {
   };
 
   return (
-    <PageWrapper pageTitle={"Software Testing Topics"} navItems={navItems} defaultOpen={["types of testing"]} handleSelect={handleSelect} activeValue={selectedConcept || undefined}>
+    <PageWrapper notes={notes} pageTitle={"Software Testing Topics"} navItems={navItems} defaultOpen={["types of testing"]} handleSelect={handleSelect} activeValue={selectedConcept || undefined}>
       {selectedConcept ? (
         <>
           {renderContent(selectedConcept)}

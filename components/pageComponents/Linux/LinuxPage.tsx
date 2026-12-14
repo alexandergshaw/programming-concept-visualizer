@@ -1,4 +1,6 @@
 'use client';
+import Reading, { PracticeGuide } from '../../instruction/Reading';
+import notes from '../../instruction/linux';
 import { useState } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import PageWrapper from '../../common/PageWrapper';
@@ -8,7 +10,7 @@ import { Bars, Path } from '../../visuals/Studio';
 import { lessons, linuxNavItems, sections, type Lesson } from './lessons';
 import s from './Linux.module.css';
 
-function Diagram({ lesson, trial, revealed }: { lesson: Lesson; trial: number; revealed: boolean }) {
+function Diagram({ lesson, trial }: { lesson: Lesson; trial: number }) {
   const id = lesson.id;
   if (id === 'permissions') {
     const rights = trial ? ['rw-', 'rw-', 'r--'] : ['rw-', 'r--', '---'];
@@ -80,7 +82,7 @@ function Diagram({ lesson, trial, revealed }: { lesson: Lesson; trial: number; r
             ? ['3 input lines', '2 matches', trial ? 'Count lines' : 'Print matches']
             : ['2 input lines', trial ? 'Start anchor' : 'Substring', 'Output']
         }
-        focus={revealed ? 2 : 1}
+        focus={2}
       />
     );
   if (id === 'paths' || id === 'links' || id === 'filesystems' || id === 'routing' || id === 'scripts') {
@@ -109,23 +111,21 @@ function Diagram({ lesson, trial, revealed }: { lesson: Lesson; trial: number; r
     return (
       <Path
         nodes={routes[id][trial]}
-        focus={revealed ? 2 : 1}
-        stopped={revealed && ((id === 'filesystems' && !trial) || (id === 'scripts' && !!trial))}
+        focus={2}
+        stopped={((id === 'filesystems' && !trial) || (id === 'scripts' && !!trial))}
       />
     );
   }
-  return <Path nodes={lesson.path} focus={revealed ? 2 : trial} />;
+  return <Path nodes={lesson.path} focus={2} />;
 }
 function Terminal({ lesson, embed }: { lesson: Lesson; embed: boolean }) {
   const [trial, setTrial] = useState(0),
-    [shown, setShown] = useState(false),
     [compare, setCompare] = useState(false);
   const [name, command, output, why] = lesson.cases[trial];
   const section = sections.find((group) => group.items.includes(lesson))!;
   const next = lessons[lessons.indexOf(lesson) + 1];
   const change = (i: number) => {
     setTrial(i);
-    setShown(false);
     setCompare(false);
   };
   return (
@@ -134,7 +134,6 @@ function Terminal({ lesson, embed }: { lesson: Lesson; embed: boolean }) {
         Linux {section.level === 1 ? 'I' : 'II'} · {section.name}
       </small>
       <h1>{lesson.title}</h1>
-      <p>{lesson.question}</p>
       {!embed && (lesson.id === 'hardware' || lesson.id === 'shell') && (
         <a className={s.jump} href={lesson.id === 'hardware' ? '?concept=shell' : '?concept=hardware'}>
           {lesson.id === 'hardware'
@@ -144,9 +143,7 @@ function Terminal({ lesson, embed }: { lesson: Lesson; embed: boolean }) {
         </a>
       )}
       <Section title="Interactive Example" fragmentId="interactive-example">
-        <p>
-          Choose a case and predict what the terminal will show. These examples run entirely in the browser.
-        </p>
+        <Reading note={notes[lesson.id]} />
         <figure aria-label={lesson.title}>
           <figcaption>
             {lesson.cases.map(([choice], i) => (
@@ -156,7 +153,7 @@ function Terminal({ lesson, embed }: { lesson: Lesson; embed: boolean }) {
             ))}
           </figcaption>
           <div className={s.canvas}>
-            <Diagram lesson={lesson} trial={trial} revealed={shown} />
+            <Diagram lesson={lesson} trial={trial} />
           </div>
           <div className={s.term}>
             <small>Simulated session · {name}</small>
@@ -164,21 +161,19 @@ function Terminal({ lesson, embed }: { lesson: Lesson; embed: boolean }) {
               <span>{idPrompt(lesson.id)}</span>
               {command}
             </pre>
-            <pre aria-live="polite">{shown ? output : 'Awaiting prediction…'}</pre>
+            <pre aria-live="polite">{output}</pre>
           </div>
           <div className={s.actions}>
-            <button className={s.main} onClick={() => setShown(true)} disabled={shown}>
-              Reveal Output
-            </button>
-            <button onClick={() => change(1 - trial)}>Switch Case</button>
+            <button className={s.main} onClick={() => change(1 - trial)}>Switch Case</button>
             <button onClick={() => change(0)}>Reset</button>
           </div>
-          {shown && <p role="status">{why}</p>}
+          <p role="status">{why}</p>
         </figure>
       </Section>
       {lesson.id === 'permissions' && <ModeBuilder key={trial} initial={trial ? [6, 6, 4] : [6, 4, 0]} />}
       <Section title="Compare the Evidence" fragmentId="try-it-yourself">
-        <p>What changed between the two cases? Pick out the line that supports your conclusion.</p>
+        <PracticeGuide note={notes[lesson.id]} />
+        <p>Compare the two outputs and find the line that supports each explanation.</p>
         <button aria-expanded={compare} onClick={() => setCompare(!compare)}>
           {compare ? 'Hide Comparison' : 'Compare Both Cases'}
         </button>
@@ -193,6 +188,7 @@ function Terminal({ lesson, embed }: { lesson: Lesson; embed: boolean }) {
             ))}
           </div>
         )}
+        {compare && <p><strong>{lesson.question}</strong></p>}
       </Section>
       {next && <a href={'?concept=' + next.id + (embed ? '&embed=1' : '')}>Next · {next.title} →</a>}
     </article>

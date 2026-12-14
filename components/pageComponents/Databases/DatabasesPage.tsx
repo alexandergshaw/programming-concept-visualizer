@@ -1,5 +1,6 @@
 'use client';
 
+import notes from '@/components/instruction/databases';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import PageWrapper from '../../common/PageWrapper';
@@ -99,7 +100,7 @@ export default function DatabasesPage() {
   };
 
   return (
-    <PageWrapper
+    <PageWrapper notes={notes}
       pageTitle={'Databases'}
       navItems={navItems}
       defaultOpen={[]}

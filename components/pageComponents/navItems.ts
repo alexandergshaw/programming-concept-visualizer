@@ -207,7 +207,7 @@ export const javascriptNavItems: SidebarItem[] = [
     ],
   },
   {
-    label: 'Advanced JavaScript',
+    label: 'Advanced Topics',
     value: 'advanced javascript',
     children: [
       { label: 'Function Parameters', value: 'function-parameters' },
@@ -246,7 +246,7 @@ export const reactNavItems: SidebarItem[] = [
     ],
   },
   {
-    label: 'React Hooks',
+    label: 'Hooks',
     value: 'react hooks',
     children: [
       { label: 'useState & useEffect', value: 'hooks-basics' },
@@ -526,7 +526,7 @@ export const projectManagementNavItems: SidebarItem[] = [
     ],
   },
   {
-    label: 'Week 1: Introduction to PM',
+    label: 'Introduction',
     value: 'week1-intro',
     children: [
       { label: 'Projects vs Ongoing Operations', value: 'projects-vs-operations' },
@@ -537,7 +537,7 @@ export const projectManagementNavItems: SidebarItem[] = [
     ],
   },
   {
-    label: 'Week 2: Strategy & Selection',
+    label: 'Strategy & Selection',
     value: 'week2-strategy',
     children: [
       { label: 'Strategic Planning & Selection', value: 'strategic-planning' },
@@ -548,7 +548,7 @@ export const projectManagementNavItems: SidebarItem[] = [
     ],
   },
   {
-    label: 'Week 3: Organisation Structures',
+    label: 'Organisation Structures',
     value: 'week3-org-structures',
     children: [
       { label: 'Functional Structure', value: 'functional-org' },
@@ -559,7 +559,7 @@ export const projectManagementNavItems: SidebarItem[] = [
     ],
   },
   {
-    label: 'Week 4: Defining the Scope',
+    label: 'Defining the Scope',
     value: 'week4-scope',
     children: [
       { label: 'Defining Project Scope', value: 'defining-scope' },
@@ -591,7 +591,7 @@ export const projectManagementNavItems: SidebarItem[] = [
 
 export const javaNavItems: SidebarItem[] = [
   {
-    label: 'Java Essentials', value: 'java-essentials',
+    label: 'Essentials', value: 'java-essentials',
     children: [
       { label: 'Java and Git', value: 'java-git' },
       { label: 'Classes and Objects', value: 'objects' },
@@ -717,10 +717,20 @@ export const webNavItems = [
 export type WebConcept = (typeof webNavItems)[number]['children'][number]['value'];
 
 export const phpNavItems: SidebarItem[] = [
-  { label: 'PHP Basics', value: 'php-basics', children: [
+  { label: 'Values and Expressions', value: 'php-basics', children: [
     { label: 'Strings and Numbers', value: 'php-strings' },
+    { label: 'Variables and Assignment', value: 'php-variables' },
+    { label: 'Comparisons and Types', value: 'php-comparisons' },
+  ] },
+  { label: 'Control Flow and Functions', value: 'php-flow', children: [
+    { label: 'Conditional Branches', value: 'php-conditions' },
+    { label: 'Counting Loops', value: 'php-loops' },
+    { label: 'Functions and Return Values', value: 'php-functions' },
+  ] },
+  { label: 'Arrays and Iteration', value: 'php-collections', children: [
     { label: 'Associative Arrays', value: 'php-arrays' },
     { label: 'Default Values', value: 'php-defaults' },
+    { label: 'Traversing an Array', value: 'php-foreach' },
   ] },
 ];
 

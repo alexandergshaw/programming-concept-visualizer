@@ -1,5 +1,6 @@
 'use client';
 
+import notes from '@/components/instruction/website-management';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import PageWrapper from '../../common/PageWrapper';
@@ -56,7 +57,7 @@ export default function WebsiteManagementPage() {
   };
 
   return (
-    <PageWrapper
+    <PageWrapper notes={notes}
       pageTitle="Website Management"
       navItems={navItems}
       defaultOpen={['getting-started', 'content-management']}

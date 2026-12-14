@@ -1,5 +1,6 @@
 'use client';
 
+import Reading, { PracticeGuide, type Note } from '@/components/instruction/Reading';
 import { useState } from 'react';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
@@ -19,7 +20,7 @@ const panel = {
   minWidth: 0,
 };
 
-export default function PythonTraceConcept({ trace }: { trace: PythonTrace }) {
+export default function PythonTraceConcept({ trace, note }: { trace: PythonTrace; note: Note }) {
   const [current, setCurrent] = useState(0);
   const steps = trace.steps;
   const step = steps[current];
@@ -28,6 +29,7 @@ export default function PythonTraceConcept({ trace }: { trace: PythonTrace }) {
   return (
     <ConceptWrapper title={trace.title} description={trace.description}>
       <Section title="Step Through the Example" fragmentId="interactive-example">
+        <Reading note={note} />
         <Typography variant="body2" sx={{ color: 'var(--ink-soft)', mt: 1, mb: 2 }}>
           Use Next Step to see which code runs, how values change, and what Python prints.
         </Typography>
@@ -134,6 +136,7 @@ export default function PythonTraceConcept({ trace }: { trace: PythonTrace }) {
       </Section>
 
       <Section title="Try It Yourself" fragmentId="try-it-yourself">
+        <PracticeGuide note={note} />
         <Typography variant="body2" sx={{ mb: 1 }}>{trace.challenge.question}</Typography>
         <Box component="details" sx={panel}>
           <Box component="summary" sx={{ cursor: 'pointer', fontWeight: 700, color: 'var(--accent-strong)' }}>Reveal the Answer</Box>

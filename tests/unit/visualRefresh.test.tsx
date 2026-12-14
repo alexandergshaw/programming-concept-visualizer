@@ -34,7 +34,7 @@ it('groups all Java links and reveals the active section even after a saved coll
   const { rerender } = render(<Sidebar {...props} activeValue="objects" />);
   expect(javaNavItems.flatMap((i) => i.children)).toHaveLength(16);
   expect(screen.getByRole('button', { name: 'Classes and Objects' })).toHaveAttribute('aria-current', 'page');
-  fireEvent.click(screen.getByRole('button', { name: 'Java Essentials' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Essentials' }));
   rerender(<Sidebar {...props} activeValue="rates" />);
   expect(screen.getByRole('button', { name: 'Interactive Applications' })).toHaveAttribute(
     'aria-expanded',
@@ -48,14 +48,13 @@ it('lists unique Linux lesson URLs in both sequences', () => {
   expect(new Set(lessons.map((x) => x.id)).size).toBe(44);
   expect(conceptIndex.filter((x) => x.topicId === 'linux')).toHaveLength(lessons.length);
 });
-it.each(lessons)('reveals and compares $id without executing a shell', (lesson) => {
+it.each(lessons)('shows evidence before comparing $id without executing a shell', (lesson) => {
   mockParams = new URLSearchParams({ concept: lesson.id, embed: '1' });
   render(<LinuxPage />);
   const fig = screen.getByRole('figure');
   for (const c of lesson.cases) {
     fireEvent.click(screen.getByRole('button', { name: c[0] }));
-    expect(fig.textContent).not.toContain(c[3]);
-    fireEvent.click(screen.getByRole('button', { name: 'Reveal Output' }));
+    expect(fig.textContent).not.toContain('Awaiting prediction');
     expect(fig.textContent).toContain(c[2]);
     expect(fig.textContent).toContain(c[3]);
   }

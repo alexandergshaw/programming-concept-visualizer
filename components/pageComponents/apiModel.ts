@@ -30,7 +30,7 @@ export const scenarios: Record<
   status: {
     question: 'Did the request fail before or after the lookup?',
     intro:
-      'An ID here must be a positive whole number. The server checks that rule first. Only then can it look for a record. Predict whether the request gets as far as the stored colors.',
+      'An ID here must be a positive whole number. The server checks that rule first. Only then can it look for a record.',
     label: 'Color ID',
     presets: ['abc', '9', '2'],
     challenge: [
@@ -56,7 +56,7 @@ export const scenarios: Record<
   pagination: {
     question: 'Why can the last page contain fewer items?',
     intro:
-      'The server filters the numbers 1 through 10, keeps the matches in order and returns one window at a time. Page numbers start at 1. The offset counts matches to skip, not raw rows.',
+      'The server filters the numbers 1 through 10, keeps the matches in order and returns one window at a time. Page numbers start at 1. The offset counts how many matches to skip.',
     label: 'Page number',
     presets: ['2', '3', '4'],
     challenge: [
