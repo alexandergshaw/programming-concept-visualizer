@@ -3,6 +3,7 @@
 import Reading, { LessonContext, type LessonNotes } from '../instruction/Reading';
 import { LessonComparison, TopicPractice } from '../instruction/LessonPractice';
 import { useRef } from 'react';
+import { Box } from '@mui/material';
 import { topicNodes } from '../landing/topics';
 import TopicGuide from '../visuals/TopicGuide';
 import LessonVisual from '../visuals/LessonVisual';
@@ -44,6 +45,9 @@ export default function PageWrapper(props: PageWrapperProps) {
   const routePractice = route && props.practice?.route !== false
     ? <TopicPractice route={route} concept={lesson?.value} />
     : null;
+  const lessonPractice = lesson && props.practice?.lesson !== false
+    ? <LessonComparison topic={topic} concept={lesson.value} />
+    : null;
 
   return (
     <main className="js-layout">
@@ -73,8 +77,12 @@ export default function PageWrapper(props: PageWrapperProps) {
                 )}
                 {note && props.activeValue && <LessonVisual topic={topic} concept={props.activeValue} />}
                 <LessonContext.Provider value={note}>{props.children}</LessonContext.Provider>
-                {lesson && props.practice?.lesson !== false && <LessonComparison topic={topic} concept={lesson.value} />}
-                {routePractice}
+                {(lessonPractice || routePractice) && (
+                  <Box sx={{ maxInlineSize: 1000, marginInline: 'auto' }}>
+                    {lessonPractice}
+                    {routePractice}
+                  </Box>
+                )}
               </>
             )}
           </div>

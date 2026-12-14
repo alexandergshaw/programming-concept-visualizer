@@ -94,7 +94,7 @@ export default function Lab({ topic }: { topic: 'apis' | 'data-science' }) {
     <>
       {api ? <ApiLab key={id} id={id} title={String(entry.label)} embed={embed} />
         : <Activity key={id} id={id} title={String(entry.label)} />}
-      <Box sx={{ maxInlineSize: 780, marginInline: 'auto', paddingInline: '1.15rem' }}>
+      <Box sx={{ maxInlineSize: api ? 930 : 780, marginInline: 'auto', paddingInline: api ? 'clamp(8px, 2vw, 24px)' : '1.15rem' }}>
         <LessonComparison topic={topic} concept={id} />
         <TopicPractice route={route} concept={id} />
       </Box>

@@ -4408,17 +4408,17 @@ export const lessonExtensions: Readonly<Partial<Record<string, LessonExtension>>
     ],
   },
   "javascript:objects": {
-    landmark: "Object Destructuring",
-    starting: "The playground starts with a name property holding \"Alex\". Use const {name} = obj and then read name.",
+    landmark: "Object Playground and Object Destructuring",
+    starting: "Keep the playground's `name` of `\"Alex\"` and add a property with Key `score` and Value `8`. Inspect the generated dot lookups and `const { name, score } = obj`.",
     workedEvidence: [
-      "Destructuring asks for the property named name.",
-      "It binds the local name to the property's string, \"Alex\".",
+      "The preview builds one object with a string under `name` and a number under `score`.",
+      "The name lookup and destructured `name` both read `\"Alex\"`. The score lookup and binding both read `8`.",
     ],
-    change: "Change the object's key to nickname and keep the destructuring pattern.",
-    prediction: "What value does name receive after the key edit?",
+    change: "In the `name` row, change only Value to `\"Ari\"`. Keep both keys and the score value as they are.",
+    prediction: "What do the generated name and score lookups show after this edit?",
     evidence: [
-      "\"Alex\" is now under nickname, but the pattern looks for name.",
-      "The name key is missing, so local name receives undefined.",
+      "The preview rebuilds the object with `\"Ari\"` under the same `name` key. `obj.name` reads the new value.",
+      "The generated destructuring still names `name` and `score`. It binds `name` to `\"Ari\"` and retains `score` at `8`.",
     ],
   },
   "javascript:user input": {
@@ -4451,16 +4451,17 @@ export const lessonExtensions: Readonly<Partial<Record<string, LessonExtension>>
   },
   "programming-basics:introduction-design-programs": {
     landmark: "Designing Programs: From Idea to Code",
-    starting: "Plan a program in pseudocode. Read two basket totals, add them, then show the result. The totals are 4 and 3.",
+    starting: "A quiz opens the next lesson when a learner earns at least 10 points. Use 9 points to try the plan.",
     workedEvidence: [
-      "The input step stores 4 and 3 as the two totals.",
-      "The calculation step adds them, so the output step displays 7.",
+      "Algorithm. Read the points, compare them with 10, show the next action, then finish.",
+      "Flowchart. The decision diamond asks `points ≥ 10?`. At 9, take No to Keep practising, then End.",
+      "Pseudocode. `IF points >= 10 THEN Show Next lesson ELSE Show Keep practising`. The comparison at 9 is false, so it shows Keep practising.",
     ],
-    change: "Add a separate step subtracting a discount of 2 just before displaying the total.",
-    prediction: "What output should you expect from this version of the plan?",
+    change: "Enter exactly 10 points. Keep the requirement and all three representations the same.",
+    prediction: "Which path and message agree across the algorithm, the flowchart and the pseudocode?",
     evidence: [
-      "The plan still computes the original sum of 7.",
-      "The new step reduces the total to 5 before the display reads it.",
+      "The algorithm accepts 10 because at least includes equality. The flowchart takes Yes from the diamond to Next lesson and then End.",
+      "In pseudocode `10 >= 10` is true. The THEN branch displays Next lesson, matching the flowchart.",
     ],
   },
   "programming-basics:flow-charts": {
