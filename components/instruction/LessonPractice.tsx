@@ -117,16 +117,23 @@ function TransferExercise({ exercise }: { exercise: TransferCase }) {
   );
 }
 
-export function TopicPractice({ route, concept }: { route: string; concept?: string }) {
-  const exercise = transferCases[route];
-  if (!exercise) return null;
+function PracticeDisclosure({ route, exercise }: { route: string; exercise: TransferCase }) {
+  const [expanded, setExpanded] = useState(false);
   return (
-    <Box component="details" key={`${route}:${concept ?? ''}`} sx={{ ...panel, ...disclosure }}
+    <Box component="details" sx={{ ...panel, ...disclosure }}
+      onToggle={event => setExpanded(event.currentTarget.open)}
       data-route-practice-key={route} data-no-permalink="">
-      <summary>Practice a new case · {exercise.title}</summary>
-      <TransferExercise exercise={exercise} />
+      <summary onClick={event => setExpanded(!event.currentTarget.closest('details')?.open)}>
+        Practice a new case · {exercise.title}
+      </summary>
+      <div hidden={!expanded}><TransferExercise exercise={exercise} /></div>
     </Box>
   );
+}
+
+export function TopicPractice({ route, concept }: { route: string; concept?: string }) {
+  const exercise = transferCases[route];
+  return exercise ? <PracticeDisclosure key={`${route}:${concept ?? ''}`} route={route} exercise={exercise} /> : null;
 }
 
 export function LessonComparison({ topic, concept }: { topic: string; concept: string }) {
