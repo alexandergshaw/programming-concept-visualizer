@@ -50,7 +50,8 @@ console.log('Search result:', result);`];
     const scenario = inputs.scenario as string;
     
     if (scenario === 'nullCheck') {
-      const testData = JSON.parse(inputs.testData as string);
+      // undefined is a JavaScript literal, not a JSON value.
+      const testData = inputs.testData === 'undefined' ? undefined : JSON.parse(String(inputs.testData));
       const hasData = testData != null; // Intentional loose inequality
       
       return [
@@ -113,7 +114,7 @@ console.log('Search result:', result);`];
             name: 'testData',
             label: 'Test Data:',
             options: [
-              { value: '{&quot;name&quot;: "John", "email": "john@test.com"}', label: 'Valid Data' },
+              { value: JSON.stringify({ name: 'Lee', email: 'lee@example.com' }), label: 'Valid Data' },
               { value: 'null', label: 'null' },
               { value: 'undefined', label: 'undefined' }
             ]
