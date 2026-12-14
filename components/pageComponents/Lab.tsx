@@ -3,6 +3,7 @@
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 import { Button, Stack, TextField, useTheme } from '@mui/material';
+import LabGraphic, { isMeasurement, type Result } from './LabGraphic';
 import PageWrapper from '../common/PageWrapper';
 import Section from '../common/Section';
 import { apiNavItems, scienceNavItems } from './navItems';
@@ -22,7 +23,7 @@ const lessons: Record<string, [string,string,string,string,string,string]> = {
 
 const fmt = (n:number)=>Number(n.toFixed(2));
 const validId = (s:string)=>/^[1-9]\d*$/.test(s)&&Number.isSafeInteger(Number(s));
-function compute(id:string, raw:string): {lines:string[], bars?:[string,number,number][]} {
+function compute(id:string, raw:string): Result {
   const s=raw.trim(), n=Number(s);
   const colors=[{id:1,name:'blue'},{id:2,name:'green'}];
   const message=(text:string)=>({lines:[text]});
@@ -48,7 +49,7 @@ function compute(id:string, raw:string): {lines:string[], bars?:[string,number,n
     const total=parts.filter(Boolean).length;
     return {lines:[total+' observations → '+counts.size+' groups','Each bar uses the same scale, from zero to '+total+'.'],bars:Array.from(counts,([k,v])=>[k,v,total] as [string,number,number])};
   }
-  const nums=parts.filter(v=>/^(?:\d+\.?\d*|\.\d+)$/.test(v)&&Number(v)<=1e9).map(Number);
+  const nums=parts.filter(isMeasurement).map(Number);
   if(id==='compare'){
     const [a,b,c,d]=nums;
     if(parts.length!==4||nums.length!==4||nums.some(x=>!Number.isInteger(x))||a>b||c>d)return message('Use four whole numbers. Neither count may exceed its total. Try 4,8,6,15.');
@@ -61,11 +62,11 @@ function compute(id:string, raw:string): {lines:string[], bars?:[string,number,n
   const lines=['Usable values → '+nums.join(', '),len+' retained · '+(parts.length-len)+' blank or invalid fields excluded'];
   if(id==='filter'){
     const keep=nums.filter(x=>x>=5);
-    return {lines:[...lines,'At least 5 → '+(keep.join(', ')||'none'),'Sorted → '+(keep.sort((a,b)=>a-b).join(', ')||'none')]};
+    return {values:nums,lines:[...lines,'At least 5 → '+(keep.join(', ')||'none'),'Sorted → '+(keep.sort((a,b)=>a-b).join(', ')||'none')]};
   }
   lines.push('Mean = '+fmt(sum)+' ÷ '+len+' ≈ '+fmt(sum/len));
   if(id==='summary')lines.push('Sorted → '+sorted.join(', '),len%2?'Median → '+sorted[mid]:'Median = ('+sorted[mid-1]+' + '+sorted[mid]+') ÷ 2 = '+fmt((sorted[mid-1]+sorted[mid])/2));
-  return {lines};
+  return {lines,values:nums,mean:fmt(sum/len),median:len%2?sorted[mid]:fmt((sorted[mid-1]+sorted[mid])/2)};
 }
 
 function Activity({id,title}:{id:string,title:string}){
@@ -80,6 +81,7 @@ function Activity({id,title}:{id:string,title:string}){
     <Section title="How It Works" fragmentId="how-it-works"><p>{explanation}</p></Section>
     <Section title="Interactive Example" fragmentId="interactive-example">
       <p>Predict the result, then run this local simulation. Change one input to test your prediction.</p>
+      <LabGraphic id={id} raw={input} result={result}/>
       <form onSubmit={e=>{e.preventDefault();setResult(compute(id,input))}}>
         <TextField label={label} fullWidth margin="normal" value={input} onChange={e=>change(e.target.value.slice(0,200))} />
         <Stack direction="row" flexWrap="wrap" gap={1}>
@@ -90,7 +92,6 @@ function Activity({id,title}:{id:string,title:string}){
       </form>
       <div aria-live="polite">{result&&<div style={{background:theme.palette.action.hover,padding:14,borderRadius:10,marginTop:16}}>
         {result.lines.map((s,i)=><pre style={{whiteSpace:'pre-wrap',paddingBlock:5}} key={i}>{s}</pre>)}
-        {result.bars?.map(([k,v,max])=><div key={k}>{k} · {v}<meter aria-label={k} value={v} min={0} max={max} style={{display:'block',width:'100%',height:24}}/></div>)}
       </div>}</div>
     </Section>
     <Section title="Try It Yourself" fragmentId="try-it-yourself"><p>{practice}</p></Section>

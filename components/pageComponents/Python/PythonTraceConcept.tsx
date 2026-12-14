@@ -7,6 +7,8 @@ import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import ConceptWrapper from '@/components/common/ConceptWrapper';
 import Section from '@/components/common/Section';
+import ExecutionPath from './ExecutionPath';
+import s from '../Visuals.module.css';
 import type { PythonTrace } from './traces/types';
 
 const panel = {
@@ -21,6 +23,7 @@ export default function PythonTraceConcept({ trace }: { trace: PythonTrace }) {
   const [current, setCurrent] = useState(0);
   const steps = trace.steps;
   const step = steps[current];
+  const previous = new Map(steps[current-1]?.state);
 
   return (
     <ConceptWrapper title={trace.title} description={trace.description}>
@@ -78,6 +81,7 @@ export default function PythonTraceConcept({ trace }: { trace: PythonTrace }) {
                 })}
               </code>
             </Box>
+            <ExecutionPath trace={trace} current={current} onPick={setCurrent}/>
           </Box>
 
           <Stack spacing={2} component="section" aria-label="Current step">
@@ -104,9 +108,11 @@ export default function PythonTraceConcept({ trace }: { trace: PythonTrace }) {
               <Typography component="h3" variant="subtitle1" fontWeight={700}>State at This Step</Typography>
               <Box component="dl" sx={{ m: 0, mt: 0.75, display: 'grid', gap: 0.8 }}>
                 {step.state.map(([label, value]) => (
-                  <Box key={label}>
+                  <Box key={label} className={s.delta}>
                     <Typography component="dt" variant="body2" color="text.secondary">{label}</Typography>
-                    <Box component="dd" sx={{ m: 0, mt: 0.25, overflowWrap: 'anywhere' }}><code>{value}</code></Box>
+                    <Box component="dd" sx={{ m: 0, mt: 0.25, overflowWrap: 'anywhere' }}>{previous.has(label) && previous.get(label)!==value
+                      ? <><del>{previous.get(label)}</del> → <ins><code>{value}</code></ins></>
+                      : <code>{value}</code>}</Box>
                   </Box>
                 ))}
               </Box>

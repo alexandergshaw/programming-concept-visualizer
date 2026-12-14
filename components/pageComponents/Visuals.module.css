@@ -1,0 +1,90 @@
+/* The diagram scales with its lesson panel, including narrow LMS embeds. */
+.figure {
+  container-type:inline-size;
+  margin: 16px 0;
+  background:var(--paper-raised);
+  color:var(--ink);
+  border:1px solid var(--line-strong);
+  border-radius:16px;
+  overflow:hidden;
+  box-shadow:0 5px 16px color-mix(in srgb,var(--ink) 5%,transparent);
+}
+.figure * { min-width:0; box-sizing:border-box; }
+.cap, .foot, .between {
+  display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;
+}
+.cap {
+  padding:12px 17px; border-bottom:1px solid var(--line); font-weight:750;
+  font-size:.78rem; letter-spacing:.07em; text-transform:uppercase; color:var(--ink-soft);
+}
+.cap span {color:var(--info); font-variant-numeric:tabular-nums}
+.stage {
+  padding:clamp(12px,3cqw,22px);
+  background:radial-gradient(color-mix(in srgb,var(--line-strong) 67%,transparent) .8px,transparent 1px) 0 0 / 15px 15px,
+    linear-gradient(110deg,var(--paper),var(--info-bg));
+}
+.foot {padding:10px 16px; color:var(--ink-soft); border-top:1px solid var(--line);font-size:.88rem}
+.nodes {display:flex; align-items:stretch; gap:clamp(15px,4.5cqw,36px); margin:0;padding:0; list-style:none}
+.node {
+  position:relative; flex:1; padding:clamp(8px,2cqw,16px); display:grid; align-content:center; gap:6px;
+  border:1px solid var(--line-strong); background:var(--paper-raised); border-radius:12px;
+  box-shadow:0 3px 0 var(--line); text-align:left; overflow-wrap:anywhere;
+}
+.node:not(:last-child)::after {
+  content:'';position:absolute;left:calc(100% + 2px);width:calc(clamp(15px,4.5cqw,36px) - 3px);top:calc(50% - 6px);
+  height:12px;background:var(--ink-soft);clip-path:polygon(0 42%,70% 42%,70% 0,100% 50%,70% 100%,70% 58%,0 58%);
+}
+.node small,.key {font-size:.76rem;color:var(--ink-soft);font-weight:650;letter-spacing:.02em}
+.node b,.mono {white-space:pre-wrap;font:650 clamp(.86rem,2.6cqw,1.06rem)/1.45 var(--font-geist-mono),monospace;overflow-wrap:anywhere}
+.node[data-status="active"] {outline:2px solid var(--info);outline-offset:-1px;color:var(--info);box-shadow:0 4px 0 var(--info-bg)}
+.node[data-status="past"] {color:var(--success);border-color:var(--success)}
+.node[data-status="error"] {color:var(--danger);border-color:var(--danger);background:var(--danger-bg)}
+.node[data-status="next"] {border-style:dashed;box-shadow:none;color:var(--ink-soft)}
+@container (max-width: 410px) {
+  .nodes {flex-direction:column;gap:18px}
+  .node {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:10px 12px}
+  .node:not(:last-child)::after {left:calc(50% - 7px);width:14px;top:calc(100% + 4px);transform:rotate(90deg)}
+}
+.tiles {display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.tile {
+  display:inline-grid;place-items:center;min-width:2.35em;max-width:100%;padding:.4em .65em;border-radius:7px;
+  border:1px solid var(--line-strong);background:var(--paper-raised);color:var(--ink);overflow-wrap:anywhere;
+  font:600 .9rem/1.4 var(--font-geist-mono),monospace;
+}
+.tile[data-kind="selected"] {color:var(--info);background:var(--info-bg);border:2px solid currentColor;padding:calc(.4em - 1px) calc(.65em - 1px)}
+.tile[data-kind="removed"] {text-decoration:line-through;color:var(--danger);background:var(--danger-bg);border-style:dashed}
+.tile[data-kind="good"] {background:var(--success-bg);color:var(--success);border-color:currentColor}
+.rows {display:grid;gap:15px}
+.track {background:var(--paper-sunken);border:1px solid var(--line-strong);overflow:hidden;border-radius:6px;height:17px;margin-top:5px}
+.track i {display:block;height:100%;background:var(--info)}
+.bar:nth-child(even) i {background:var(--feature)}
+.bar {font-size:.92rem;background:var(--paper-raised);padding:9px 12px 12px;border:1px solid var(--line);border-radius:10px}
+.bar b {font-variant-numeric:tabular-nums}
+.axis {height:110px;margin:12px 17px 36px;position:relative;border-bottom:2px solid var(--ink-soft);background:linear-gradient(to right,var(--line) 1px,transparent 1px) 0 0 / 25% 100%}
+.axis em:first-child {transform:translateX(-15%)}
+.axis em:nth-child(3) {transform:translateX(-85%)}
+.axis em,.marker,.dot {position:absolute;transform:translateX(-50%);font-variant-numeric:tabular-nums}
+.axis em {white-space:nowrap;top:100%;font-size:.8rem;font-style:normal;padding-top:.28em}
+.dot {width:12px;height:12px;border:2px solid var(--paper-raised);background:var(--info);border-radius:50%}
+.marker {top:0;bottom:0;border-left:2px dashed var(--feature)}
+.marker:last-of-type {border-color:var(--success);top:25px}
+.marker b {display:block;position:absolute;left:0;top:0;transform:translateX(-50%);color:var(--feature);background:var(--paper-raised);padding:1px 5px;border-radius:4px;font-size:.78rem;white-space:nowrap}
+.marker:last-of-type b {color:var(--success)}
+.wire {display:block;width:100%;max-height:160px;margin:auto;color:var(--info)}
+.code {background:var(--code-bg);color:var(--code-fg);padding:12px 0;border-radius:12px;font: .92rem/1.75 var(--font-geist-mono),monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.code span {display:grid;grid-template-columns:3ch minmax(0,1fr);padding:0 12px; border-inline-start:4px solid transparent}
+.code i {opacity:.65;user-select:none;font-size:.8rem;font-style:normal}
+.code span[data-line="on"] {background:var(--info-bg);color:var(--ink);border-color:var(--info)}
+.steps {display:flex;gap:5px;align-items:center;flex-wrap:wrap;margin:12px 0}
+.steps button {flex:1;min-width:34px;font-weight:650;cursor:pointer;color:var(--ink-soft);border:1px solid var(--line-strong);background:var(--paper-raised);padding:6px 4px;border-radius:7px}
+.steps button[aria-current] {color:var(--info);background:var(--info-bg);outline:2px solid currentColor;outline-offset:-2px}
+.steps button:focus-visible {outline:3px solid var(--feature);outline-offset:2px}
+.delta {display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;border-bottom:1px solid var(--line);padding-block:6px}
+.delta dd {display:flex;align-items:center;gap:7px;flex-wrap:wrap;max-width:100%}
+.delta del {font-size:.85em;color:var(--ink-soft);overflow-wrap:anywhere}
+.delta ins {color:var(--success);background:var(--success-bg);text-decoration:none;padding:2px 6px;border-radius:5px;overflow-wrap:anywhere}
+@media(prefers-reduced-motion:no-preference){
+  .track i,.node,.marker,.dot {transition:width .35s ease,left .35s ease,background .24s,border-color .24s,color .24s}
+  .packet {animation:send .8s ease-out both;transform-box:fill-box;transform-origin:center}
+  @keyframes send {from{transform:translateX(-140px);opacity:0} to{transform:none;opacity:1}}
+}

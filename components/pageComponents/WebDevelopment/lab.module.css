@@ -153,3 +153,32 @@
   .demoLayout div { font-size:34px; line-height:1; }
   .branch text { font-size:19px; }
 }
+
+/* A shared work surface for the editable examples and live previews. */
+.canvas {
+  background:radial-gradient(color-mix(in srgb,var(--line-strong) 75%,transparent) .8px,transparent 1px) 0 0 / 16px 16px,
+    linear-gradient(135deg,var(--paper-sunken),var(--info-bg));
+}
+.panel { box-shadow:0 3px 0 color-mix(in srgb,var(--accent) 8%,transparent); border-color:var(--line-strong); }
+.cap { display:flex; align-items:center; gap:9px; border-radius:11px 11px 0 0; background:var(--paper); }
+.cap svg { flex:none; color:var(--info); }
+.network b { border-radius:6px; padding:2px 8px; background:var(--info-bg); }
+.flow { gap:12px; flex-wrap:wrap; }
+.flow li { position:relative; display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:5px;
+  background:var(--paper-raised); border:1px solid var(--line-strong); border-radius:9px; }
+.flow li:not(:last-child)::after { content:'';position:absolute; width:12px; height:2px; right:-13px; background:var(--line-strong); }
+.flow b { background:var(--paper-sunken); }
+.flow [data-past="true"] b { background:var(--success-bg); color:var(--success); }
+.flow [aria-current] { border-radius:9px; box-shadow:0 0 0 1px var(--info); }
+.flow [aria-current] b { color:var(--info-bg);background:var(--info); }
+.branch { background:var(--paper-raised); border:1px solid var(--line); border-radius:12px; padding:10px; }
+.steps li { background:var(--paper-raised); border:1px solid var(--line); padding:13px 15px; border-radius:10px; }
+.steps li::before { color:var(--info);background:var(--info-bg);width:fit-content;padding:2px 8px;border-radius:6px; }
+.tree div { position:relative; }
+.tree div::before { content:''; position:absolute; top:.83em; width:10px; height:2px; background:var(--line-strong); left:0; }
+@container (max-width:635px) {
+  .flow { gap:6px; }
+  .flow li:not(:last-child)::after { display:none; }
+  .flow li { flex:1 1 68px; }
+  .steps li { align-items:baseline; }
+}

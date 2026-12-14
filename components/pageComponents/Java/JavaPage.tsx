@@ -6,6 +6,7 @@ import { Button, Stack, useTheme } from '@mui/material';
 import PageWrapper from '../../common/PageWrapper';
 import Section from '../../common/Section';
 import { javaNavItems } from '../navItems';
+import TraceBoard from './TraceBoard';
 import { examples } from './examples';
 
 function Example({ lesson }: { lesson: typeof examples[number] }) {
@@ -26,13 +27,18 @@ function Example({ lesson }: { lesson: typeof examples[number] }) {
       <p style={{marginBlock:12}}><strong>Before you trace</strong> · Read the snippet and write down the first value you expect to change. {index===8||index===9?'This example uses SQLite.':'The snippet focuses on one idea. Imports and surrounding class or method setup are omitted.'}</p>
     </Section>
     <Section title="Interactive Example" fragmentId="interactive-example">
-      <pre style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere',background:'#102740',color:'#edf8ff',padding:'1.15rem',borderRadius:12,fontSize:'1rem',marginBlock:12}}><code>{lesson.code}</code></pre>
-      <div style={{display:'flex',gap:6,marginBlock:14}} aria-hidden>{lesson.steps.map((_,i)=><span key={i} style={{height:5,borderRadius:6,flex:1,background:i<=step?accent:theme.palette.divider}}/>)}</div>
+      <TraceBoard lesson={lesson} step={step}/>
       <div aria-live="polite">
         {step<0 && <p>Predict the first step, then select <b>Reveal Step 1</b>. After each step, pause and predict what comes next.</p>}
-        {lesson.steps.slice(0,step+1).map(([state,note],i)=><div key={i} style={{padding:14,border:edge,borderLeft:'5px solid '+(i===step?accent:theme.palette.divider),borderRadius:8,marginBottom:10}}><small>STEP {i+1} OF 3</small><div><code style={{fontSize:'1.03rem',fontWeight:700}}>{state}</code></div><p>{note}</p>
+        {lesson.steps.map(([state,note],i)=>i===step&&<div key={i} style={{padding:14,border:edge,borderLeft:'5px solid '+(i===step?accent:theme.palette.divider),borderRadius:8,marginBottom:10}}><p>{note}</p>
         {lesson.id==='rates'&&i<2&&<meter aria-label={state} min={0} max={100} value={i?40:50} style={{width:'100%',height:28}}/>}</div>)}
       </div>
+      {step>0&&<details>
+        <summary style={{cursor:'pointer',color:'var(--info)',fontWeight:600}}>Review Earlier Steps</summary>
+        <ol>{lesson.steps.slice(0,step).map(([state,note],i)=>
+          <li key={i} style={{marginBlock:8}}><code style={{whiteSpace:'pre-wrap'}}>{state}</code><p>{note}</p></li>
+        )}</ol>
+      </details>}
       <Stack direction="row" gap={1} flexWrap="wrap" my={2}>
         <Button variant="outlined" disabled={step<0} onClick={()=>setStep(step-1)}>Back</Button>
         <Button variant="contained" onClick={()=>setStep(step===2?-1:step+1)}>{step===2?'Trace Again':'Reveal Step '+(step+2)}</Button>
