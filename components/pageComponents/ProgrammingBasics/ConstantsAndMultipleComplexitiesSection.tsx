@@ -18,6 +18,25 @@ import {
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Title, Tooltip, Legend);
 
 const chartLabels = Array.from({ length: 21 }, (_, i) => i * 50); // [0, 50, 100, ..., 1000]
+const calligraphyNumerals = 'Recursive Mono Casual';
+let calligraphyNumeralsLoad: Promise<boolean> | undefined;
+
+function loadCalligraphyNumerals() {
+    if (typeof FontFace === 'undefined') return Promise.resolve(false);
+
+    calligraphyNumeralsLoad ??= new FontFace(
+        calligraphyNumerals,
+        'url("/fonts/RecMonoCasual-Regular-1.085.ttf") format("truetype")',
+    ).load().then((face) => {
+        document.fonts.add(face);
+        return true;
+    }).catch(() => {
+        calligraphyNumeralsLoad = undefined;
+        return false;
+    });
+    return calligraphyNumeralsLoad;
+}
+
 const chartOptions = {
     responsive: true,
     plugins: {
@@ -40,10 +59,14 @@ const ConstantsAndMultipleComplexitiesSection = () => {
     useEffect(() => {
         if (theme !== 'calligraphy' || !document.fonts) return;
         let active = true;
-        void document.fonts.ready.then(() => {
+        void Promise.all([document.fonts.ready, loadCalligraphyNumerals()]).then(([, numeralsLoaded]) => {
             if (active) {
                 const style = getComputedStyle(document.body);
-                setInkFonts({ lettering: style.getPropertyValue('--font-kalam').trim(), numbers: style.getPropertyValue('--font-geist-mono').trim() });
+                const fallback = style.getPropertyValue('--font-geist-mono').trim() || 'monospace';
+                setInkFonts({
+                    lettering: style.getPropertyValue('--font-kalam').trim(),
+                    numbers: numeralsLoaded ? `"${calligraphyNumerals}", ${fallback}` : fallback,
+                });
             }
         });
         return () => { active = false; };

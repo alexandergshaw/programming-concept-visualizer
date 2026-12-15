@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
 
 const SVG = 'http://www.w3.org/2000/svg';
@@ -26,7 +26,7 @@ function markMonospacedSurfaces() {
   return () => roots.forEach((node) => { delete node.dataset.inkCode; });
 }
 
-function stageContours() {
+function stageContours(host: HTMLDivElement) {
   const overlay = document.createElementNS(SVG, 'svg');
   overlay.setAttribute('aria-hidden', 'true');
   overlay.setAttribute('focusable', 'false');
@@ -34,6 +34,15 @@ function stageContours() {
   overlay.dataset.paperEntrance = '';
   const rtl = getComputedStyle(document.documentElement).direction === 'rtl';
   const sign = rtl ? -1 : 1;
+  const contours: { brush: SVGPathElement; surface: Element; part: string; pass: number }[] = [];
+
+  const position = ({ brush, surface, part, pass }: (typeof contours)[number], bounds: DOMRect) => {
+    const x = rtl ? bounds.right - 3 : bounds.left + 3;
+    const length = Math.min(part === 'heading' ? 170 : 112, bounds.width * (part === 'field' ? .46 : .66));
+    const baseline = bounds.bottom + 2 + pass * 1.5;
+    const span = length * (1 - pass * .16) * sign;
+    brush.setAttribute('d', `M ${x} ${baseline} Q ${x + span * .35} ${baseline - 3 - pass} ${x + span} ${baseline - 1}`);
+  };
 
   for (const [part, selector, delay] of stages) {
     let count = 0;
@@ -41,16 +50,14 @@ function stageContours() {
       if (count >= 4) break;
       const bounds = surface.getBoundingClientRect();
       if (bounds.bottom < 16 || bounds.bottom > innerHeight - 4 || bounds.width < 24 || bounds.height < 9) continue;
-      const y = bounds.bottom + 2;
-      const length = Math.min(part === 'heading' ? 170 : 112, bounds.width * (part === 'field' ? .46 : .66));
-      const x = rtl ? bounds.right - 3 : bounds.left + 3;
+      if (part === 'field' && surface.contains(document.activeElement)) continue;
       for (const pass of [0, 1]) {
         const brush = document.createElementNS(SVG, 'path');
         brush.dataset.brushLine = part;
         brush.setAttribute('pathLength', '1');
-        const baseline = y + pass * 1.5;
-        const span = length * (1 - pass * .16) * sign;
-        brush.setAttribute('d', `M ${x} ${baseline} Q ${x + span * .35} ${baseline - 3 - pass} ${x + span} ${baseline - 1}`);
+        const contour = { brush, surface, part, pass };
+        position(contour, bounds);
+        contours.push(contour);
         brush.setAttribute('stroke-width', part === 'heading' && pass === 0 ? '2.7' : pass === 0 ? '1.75' : '.7');
         brush.style.setProperty('--ink-delay', `${delay + count * 9 + pass * 19}ms`);
         overlay.append(brush);
@@ -58,8 +65,36 @@ function stageContours() {
       count++;
     }
   }
-  document.body.append(overlay);
-  return () => overlay.remove();
+  host.append(overlay);
+  let frame: number | undefined;
+  const align = () => {
+    if (frame !== undefined) return;
+    frame = window.requestAnimationFrame(() => {
+      frame = undefined;
+      const bounds = new Map<Element, DOMRect>();
+      for (const contour of contours) {
+        if (!contour.brush.isConnected) continue;
+        const rect = bounds.get(contour.surface) ?? contour.surface.getBoundingClientRect();
+        bounds.set(contour.surface, rect);
+        position(contour, rect);
+      }
+    });
+  };
+  const finishField = (event: FocusEvent) => {
+    if (!(event.target instanceof Element)) return;
+    for (const { brush, surface, part } of contours) {
+      if (part === 'field' && surface.contains(event.target)) brush.remove();
+    }
+  };
+  // Keep existing strokes aligned with their source without restarting their animation.
+  window.addEventListener('scroll', align, { capture: true, passive: true });
+  document.addEventListener('focusin', finishField);
+  return () => {
+    window.removeEventListener('scroll', align, true);
+    document.removeEventListener('focusin', finishField);
+    if (frame !== undefined) window.cancelAnimationFrame(frame);
+    overlay.remove();
+  };
 }
 
 function stageLines() {
@@ -91,6 +126,7 @@ function stageLines() {
 }
 
 export default function PaperArtwork({ calligraphy }: { calligraphy: boolean }) {
+  const host = useRef<HTMLDivElement>(null);
   const pathname = usePathname();
   const search = useSearchParams();
   const lesson = search?.get('concept');
@@ -105,14 +141,19 @@ export default function PaperArtwork({ calligraphy }: { calligraphy: boolean }) 
   useEffect(() => {
     const html = document.documentElement;
     const motion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
-    if (!calligraphy || compact || window.self !== window.top || motion?.matches) {
+    if (!calligraphy || !host.current || compact || window.self !== window.top || motion?.matches) {
       delete html.dataset.writing;
       return;
     }
     html.dataset.writing = '';
     const clearLines = stageLines();
-    const clearContours = stageContours();
+    // MUI restores attributes on body siblings after Settings closes. Keep the
+    // decorative SVG's own aria-hidden on a nested element.
+    const clearContours = stageContours(host.current);
     const stop = () => {
+      window.clearTimeout(timer);
+      motion?.removeEventListener?.('change', stop);
+      window.removeEventListener('resize', stop);
       delete html.dataset.writing;
       clearLines();
       clearContours();
@@ -120,25 +161,20 @@ export default function PaperArtwork({ calligraphy }: { calligraphy: boolean }) 
     const timer = window.setTimeout(stop, 1100);
     motion?.addEventListener?.('change', stop);
     window.addEventListener('resize', stop, { once: true });
-    window.addEventListener('scroll', stop, { once: true, passive: true });
-    return () => {
-      window.clearTimeout(timer);
-      motion?.removeEventListener?.('change', stop);
-      window.removeEventListener('resize', stop);
-      window.removeEventListener('scroll', stop);
-      stop();
-    };
+    return stop;
   }, [calligraphy, compact, pathname, lesson]);
 
   if (!calligraphy) return null;
   return (
-    <svg width="0" height="0" aria-hidden="true" focusable="false" style={{ position: 'absolute' }}>
-      <defs>
-        <filter id="pcv-brush-edge" x="-3%" y="-3%" width="106%" height="106%" colorInterpolationFilters="sRGB">
-          <feTurbulence type="fractalNoise" baseFrequency=".105 .23" numOctaves="2" seed="4" result="grain" />
-          <feDisplacementMap in="SourceGraphic" in2="grain" scale="1.05" xChannelSelector="R" yChannelSelector="G" />
-        </filter>
-      </defs>
-    </svg>
+    <div ref={host} style={{ display: 'contents' }}>
+      <svg width="0" height="0" aria-hidden="true" focusable="false" style={{ position: 'absolute' }}>
+        <defs>
+          <filter id="pcv-brush-edge" x="-3%" y="-3%" width="106%" height="106%" colorInterpolationFilters="sRGB">
+            <feTurbulence type="fractalNoise" baseFrequency=".105 .23" numOctaves="2" seed="4" result="grain" />
+            <feDisplacementMap in="SourceGraphic" in2="grain" scale="1.05" xChannelSelector="R" yChannelSelector="G" />
+          </filter>
+        </defs>
+      </svg>
+    </div>
   );
 }

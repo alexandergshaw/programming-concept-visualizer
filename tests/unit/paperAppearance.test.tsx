@@ -124,6 +124,30 @@ afterEach(() => {
 });
 
 describe('Paper Settings appearances', () => {
+  it('keeps the entrance running through scroll and removes strokes at a newly focused field', () => {
+    setThemePreference('calligraphy');
+    const getBounds = HTMLElement.prototype.getBoundingClientRect;
+    jest.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      if (this.id !== 'trace-value') return getBounds.call(this);
+      return new DOMRect(48, 60, 120, 36);
+    });
+
+    render(<LessonFixture />);
+    const overlay = document.querySelector('[data-paper-entrance]');
+    expect(overlay).toHaveAttribute('aria-hidden', 'true');
+    expect(overlay?.parentElement).not.toBe(document.body);
+    expect(overlay?.querySelectorAll('[data-brush-line="field"]')).toHaveLength(2);
+
+    act(() => window.dispatchEvent(new Event('scroll')));
+    expect(root()).toHaveAttribute('data-writing');
+
+    const field = screen.getByRole('textbox', { name: 'Trace value' });
+    act(() => field.focus());
+    expect(field).toHaveFocus();
+    expect(overlay?.querySelectorAll('[data-brush-line="field"]')).toHaveLength(0);
+    expect(root()).toHaveAttribute('data-writing');
+  });
+
   it('keeps the existing Academic Settings control operational', async () => {
     const user = userEvent.setup();
     render(<LessonFixture />);

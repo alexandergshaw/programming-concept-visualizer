@@ -103,6 +103,11 @@ html[data-theme='parchment'] {
   font-family: var(--ink-writing) !important;
 }
 
+[data-theme='calligraphy'] :is(a[href], button, input, select, textarea, [role='button']):focus-visible {
+  outline: 2px solid var(--accent-strong);
+  outline-offset: 2px;
+}
+
 [data-theme='calligraphy'] :is(main, [data-seasonal-content], [data-visual-scene]) :is(svg:not([class*='MuiSvgIcon']), canvas:not([data-season])) {
   filter: url('#pcv-brush-edge');
   stroke-linejoin: round;
