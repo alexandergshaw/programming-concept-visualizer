@@ -167,4 +167,27 @@ describe('LandingPage behavior', () => {
     expect(screen.getByRole('link', { name: /^Start:/ })).toHaveAttribute('href', '/languages/html?concept=request');
   });
 
+  it('reconciles a restored goal radio with the visible lesson panel on pageshow', async () => {
+    render(<LandingPage />);
+
+    const python = screen.getByRole('radio', { name: /Trace Python code/i }) as HTMLInputElement;
+    const web = screen.getByRole('radio', { name: /Follow a web request/i }) as HTMLInputElement;
+    const initialStart = screen.getByRole('link', { name: 'Start: Track a variable' });
+    expect(python).toBeChecked();
+    expect(initialStart).toHaveAttribute('href', '/languages/python?concept=variables');
+
+    // Model the browser restoring the form control without a React click or change event.
+    web.checked = true;
+    expect(web).toBeChecked();
+    expect(python).not.toBeChecked();
+    expect(initialStart).toBeInTheDocument();
+    fireEvent(window, new Event('pageshow'));
+
+    const restoredStart = await screen.findByRole('link', { name: 'Start: Follow a URL to a page' }, FIND);
+    expect(restoredStart).toHaveAttribute('href', '/languages/html?concept=request');
+    expect(screen.getAllByRole('link', { name: /^Start:/ })).toEqual([restoredStart]);
+    expect(web).toBeChecked();
+    expect(python).not.toBeChecked();
+  });
+
 });

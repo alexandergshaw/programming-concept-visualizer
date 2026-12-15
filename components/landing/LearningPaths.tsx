@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Box, Link, Typography } from '@mui/material';
 import ArrowForwardRounded from '@mui/icons-material/ArrowForwardRounded';
 import AltRouteRounded from '@mui/icons-material/AltRouteRounded';
@@ -53,11 +53,32 @@ const goals = [
   },
 ] as const;
 
-const focusRing = { outline: '2px solid var(--accent-strong)', outlineOffset: '3px' };
+const focusRing = { outline: '2px solid var(--accent-strong)', outlineOffset: '-3px' };
 
 export default function LearningPaths({ hidden }: { hidden: boolean }) {
   const name = useId();
   const [selected, setSelected] = useState(0);
+  const group = useRef<HTMLFieldSetElement>(null);
+
+  useEffect(() => {
+    let frame = 0;
+    const readRestoredChoice = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        // History traversal can restore native form controls after the page renders.
+        const checked = group.current?.querySelector<HTMLInputElement>('input:checked');
+        const index = goals.findIndex(goal => goal.label === checked?.value);
+        if (index >= 0) setSelected(index);
+      });
+    };
+    readRestoredChoice();
+    window.addEventListener('pageshow', readRestoredChoice);
+    return () => {
+      window.removeEventListener('pageshow', readRestoredChoice);
+      cancelAnimationFrame(frame);
+    };
+  }, []);
+
   if (hidden) return null;
 
   const goal = goals[selected];
@@ -68,7 +89,7 @@ export default function LearningPaths({ hidden }: { hidden: boolean }) {
         Learning paths
       </Typography>
       <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'minmax(0, 2fr) minmax(0, 3fr)' }, gap: 2 }}>
-        <Box component="fieldset" aria-label="Learning goals" sx={{ m: 0, p: 0, border: 0, minInlineSize: 0, display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 1 }}>
+        <Box component="fieldset" ref={group} aria-label="Learning goals" sx={{ m: 0, p: 0, border: 0, minInlineSize: 0, display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 1 }}>
           {goals.map(({ label, icon: Icon }, index) => (
             <Box component="label" key={label} sx={{
               display: 'grid', position: 'relative', minInlineSize: 0, cursor: 'pointer',
@@ -78,7 +99,7 @@ export default function LearningPaths({ hidden }: { hidden: boolean }) {
               '& input:focus-visible + span': focusRing,
               '&:hover .goal-face': { borderColor: 'var(--accent-strong)' },
             }}>
-              <input type="radio" name={name} value={label} checked={selected === index} onChange={() => setSelected(index)} />
+              <input type="radio" name={name} value={label} checked={selected === index} onChange={() => setSelected(index)} onClick={() => setSelected(index)} />
               <Box component="span" className="goal-face" sx={{
                 display: 'grid', gridTemplateColumns: '1fr auto', alignContent: 'center', alignItems: 'center', gap: 0.75,
                 minHeight: 86, minInlineSize: 0, p: { xs: 1.15, sm: 1.5 }, borderRadius: 2,
@@ -105,7 +126,7 @@ export default function LearningPaths({ hidden }: { hidden: boolean }) {
                   minHeight: index === 0 ? 44 : 38, px: 1, py: 0.75, borderRadius: 1.5, fontSize: '0.9rem', overflowWrap: 'anywhere',
                   ...(index === 0 ? { bgcolor: 'var(--accent-strong)', color: 'var(--paper)', fontWeight: 700 } : { fontWeight: 550 }),
                   '&:hover': index === 0 ? { textDecoration: 'underline' } : { bgcolor: 'var(--paper-sunken)', textDecoration: 'underline' },
-                  '&:focus-visible': focusRing,
+                  '&:focus-visible': index === 0 ? { ...focusRing, outlineColor: 'var(--paper)' } : focusRing,
                 }}>
                   <Box component="span" aria-hidden sx={{ width: 19, textAlign: 'center', fontVariantNumeric: 'tabular-nums' }}>{index + 1}</Box>
                   <span>{index === 0 ? `Start: ${label}` : label}</span>
