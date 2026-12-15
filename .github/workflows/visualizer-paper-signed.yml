@@ -18,7 +18,7 @@ jobs:
     timeout-minutes: 340
     env:
       VISUALIZER_DRIVER_REF: refs/heads/verify-visualizer-paper-signed
-      VISUALIZER_CANDIDATE: 295337d53c56ae34ff6c45d121e59f73ad522503
+      VISUALIZER_CANDIDATE: 115d8f788d031c050b891801d1b81c24a77a600f
       VISUALIZER_NODE_VERSION: '24.24.0'
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
