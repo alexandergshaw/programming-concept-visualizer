@@ -72,8 +72,8 @@ for port in 3133 3134; do
   done
   curl -fsS "http://127.0.0.1:$port/" >/dev/null
 done
-sudo apt-get update -qq > "$evidence/zoom-install.log" 2>&1
-sudo apt-get install -y -qq xdotool imagemagick openbox tesseract-ocr scrot >> "$evidence/zoom-install.log" 2>&1
+sudo apt-get -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- update -qq > "$evidence/zoom-install.log" 2>&1
+sudo apt-get -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- install -y -qq xdotool imagemagick openbox tesseract-ocr scrot >> "$evidence/zoom-install.log" 2>&1
 
 export PAPER_SOURCE_ROOT="$root/candidate"
 export PAPER_NATIVE_ZOOM=1
