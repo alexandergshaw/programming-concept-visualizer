@@ -1,7 +1,11 @@
 type Run = { text: string; box: DOMRect; style: CSSStyleDeclaration };
 
-function fontFor(style: CSSStyleDeclaration) {
-  return `${style.fontStyle || 'normal'} ${style.fontWeight || '400'} ${style.fontSize} ${style.fontFamily}`;
+function fontFor(style: CSSStyleDeclaration, family = style.fontFamily) {
+  return `${style.fontStyle || 'normal'} ${style.fontWeight || '400'} ${style.fontSize} ${family}`;
+}
+
+function primaryFont(style: CSSStyleDeclaration) {
+  return fontFor(style, style.fontFamily.split(',')[0].trim());
 }
 
 export function visibleHeadingFonts() {
@@ -13,7 +17,7 @@ export function visibleHeadingFonts() {
     if (rect.width <= 0 || rect.bottom <= 0 || rect.top >= innerHeight) continue;
     visible++;
     for (const { style, text } of headingRuns(heading)) {
-      const font = fontFor(style);
+      const font = primaryFont(style);
       faces.set(font, ((faces.get(font) ?? '') + text).slice(0, 280));
     }
   }
@@ -84,7 +88,7 @@ export function brushLettering(heading: HTMLElement, bounds: DOMRect) {
     const font = fontFor(style);
     // Canvas snapshots are fixed pixels. Do not draw a fallback face over the
     // live heading when its web font is still arriving.
-    if (document.fonts && !document.fonts.check(font, text)) continue;
+    if (document.fonts && !document.fonts.check(primaryFont(style), text)) continue;
     context.font = font;
     if ('letterSpacing' in context) context.letterSpacing = style.letterSpacing === 'normal' ? '0px' : style.letterSpacing;
     context.direction = style.direction === 'rtl' ? 'rtl' : 'ltr';
