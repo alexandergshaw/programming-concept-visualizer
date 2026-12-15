@@ -42,6 +42,11 @@ const inventory = [
 ];
 
 const report = { schemaVersion: 1, commit, tree, origin, mode, system: `${process.platform} ${release()}`, started: new Date().toISOString(), cases: [] };
+class AcquisitionError extends Error {}
+class BrushProgressError extends assert.AssertionError {}
+const acquire = (condition, message) => { if (!condition) throw new AcquisitionError(message); };
+const failureKind = error => error instanceof BrushProgressError ? 'brush-progression'
+  : error instanceof AcquisitionError ? 'acquisition' : error instanceof assert.AssertionError ? 'assertion' : 'execution';
 const requested = new Set(process.env.PAPER_CASES?.split(',').filter(Boolean));
 const browser = await chromium.launch({ channel: 'chrome', headless: true });
 report.chrome = browser.version();
@@ -59,6 +64,8 @@ async function run(id, task) {
     row.status = 'passed';
   } catch (error) {
     row.status = 'failed';
+    row.failureKind = failureKind(error);
+    if (mode === 'proportional-mutation' && !row.mutationOutcome) row.mutationOutcome = 'blocked';
     row.error = error.stack ?? String(error);
   } finally {
     row.finished = new Date().toISOString();
@@ -331,7 +338,9 @@ async function installMotionWitness(context) {
   await context.addInitScript(({ brushParts, textTargets, workbench }) => {
     const cycles = [];
     const events = [];
+    const writingEdges = [];
     let active;
+    let nextCycle = 0;
     const wallTime = () => performance.timeOrigin + performance.now();
     const box = node => {
       const { left, top, right, bottom, width, height } = node.getBoundingClientRect();
@@ -363,9 +372,12 @@ async function installMotionWitness(context) {
         if (pixels.length < 4) return [];
         const original = part === 'diagram' ? node.previousElementSibling : null;
         const style = original && getComputedStyle(original);
-        return [{ rect: rectForPoints(pixels), pixels, shape: shape(node),
+        const animation = node.getAnimations().find(item => item.animationName === st.animationName);
+        const animationStart = typeof animation?.startTime === 'number' ? performance.timeOrigin + animation.startTime : null;
+        return [{ rect: rectForPoints(pixels), pixels, shape: shape(node), animationStart,
           animation: st.animationName, delay: st.animationDelay, dash: Number.parseFloat(st.strokeDashoffset),
-          opacity: Number(st.opacity), stroke: st.stroke, ariaHidden: (node.closest('[aria-hidden]')?.getAttribute('aria-hidden') === 'true'),
+          opacity: Number(st.opacity), stroke: st.stroke, ariaHidden: Boolean(node.closest('[aria-hidden="true"]')),
+          ariaOwn: node.getAttribute('aria-hidden'), ariaSvg: node.ownerSVGElement?.getAttribute('aria-hidden'),
           focusable: node.getAttribute('focusable') ?? node.closest('[focusable]')?.getAttribute('focusable'), pointer: st.pointerEvents,
           original: original && { shape: shape(original), mask: style.maskImage, animation: style.animationName,
             stroke: style.stroke, opacity: Number(style.opacity), visibility: style.visibility } }];
@@ -428,35 +440,45 @@ async function installMotionWitness(context) {
         return el ? [[selector, el.textContent.slice(0, 1600)]] : [];
       }));
     };
-    const sample = () => ({ wall: wallTime(), scroll: [scrollX, scrollY],
+    const sample = () => ({ wall: wallTime(), scroll: [scrollX, scrollY], viewport: [innerWidth, innerHeight],
       brushes: Object.fromEntries(brushParts.map(part => [part, brush(part)])),
       texts: Object.fromEntries(Object.entries(textTargets).map(([key, selector]) => [key, textProbe(selector)])),
       focus: activeWitness(), values: stableValues(), chrome: visibleChrome(),
       overlay: Boolean(document.querySelector('svg[data-paper-entrance]')) });
-    const record = () => {
-      if (!active) return;
-      if (active.frames.length < 140) active.frames.push(sample());
-      requestAnimationFrame(record);
+    const record = cycle => {
+      if (active !== cycle || cycle.frames.length >= 140) return;
+      cycle.frames.push(sample());
+      requestAnimationFrame(() => record(cycle));
     };
-    const sync = () => {
-      const now = document.documentElement?.hasAttribute('data-writing');
-      if (now && !active) {
-        active = { start: wallTime(), url: location.href, frames: [] };
-        cycles.push(active);
-        requestAnimationFrame(record);
-      } else if (!now && active) {
-        active.end = wallTime();
-        active.finished = sample();
-        active = undefined;
+    const sync = mutations => {
+      const edges = mutations.filter(mutation => mutation.target === document.documentElement);
+      const wall = wallTime();
+      for (let index = 0; index < edges.length; index++) {
+        const from = edges[index].oldValue;
+        const to = index + 1 < edges.length ? edges[index + 1].oldValue : document.documentElement.getAttribute('data-writing');
+        if ((from === null) === (to === null)) continue;
+        const now = to !== null;
+        writingEdges.push({ wall, url: location.href, writing: now, batchSize: edges.length });
+        if (now && !active) {
+          const cycle = { id: ++nextCycle, start: wall, url: location.href, frames: [] };
+          active = cycle;
+          cycles.push(cycle);
+          requestAnimationFrame(() => record(cycle));
+        } else if (!now && active) {
+          active.end = wall;
+          // Within a multi-edge callback the DOM already reflects the last edge.
+          active.finished = index === edges.length - 1 ? sample() : null;
+          active = undefined;
+        }
       }
     };
-    new MutationObserver(sync).observe(document, { subtree: true, attributes: true, attributeFilter: ['data-writing'] });
+    new MutationObserver(sync).observe(document, { subtree: true, attributes: true, attributeOldValue: true, attributeFilter: ['data-writing'] });
     for (const type of ['scroll', 'resize', 'keydown']) window.addEventListener(type, event => {
       if (events.length >= 150) return;
       events.push({ type, wall: wallTime(), scroll: [scrollX, scrollY], viewport: [innerWidth, innerHeight],
         trusted: event.isTrusted, tag: event.target?.tagName ?? 'document' });
     }, { passive: true, capture: true });
-    window.__paperMotionWitness = { cycles, sample, events };
+    window.__paperMotionWitness = { cycles, sample, events, writingEdges };
   }, { brushParts, textTargets, workbench });
 }
 
@@ -468,7 +490,10 @@ async function startScreencast(context, page) {
     if (metadata.timestamp && frames.length < 180) frames.push({ wall: metadata.timestamp * 1000, data });
   });
   await cdp.send('Page.startScreencast', { format: 'png', everyNthFrame: 1 });
-  return { frames, stop: () => cdp.send('Page.stopScreencast') };
+  return { frames, stop: async () => {
+    await cdp.send('Page.stopScreencast');
+    await cdp.detach();
+  } };
 }
 
 async function installCanvasTextWitness(context) {
@@ -539,18 +564,92 @@ function rasterTextWitness(bitmap, sample) {
     lowestObservedPaperContrast: shades.length ? Math.min(...shades) : null };
 }
 
-function strokePixels(earlier, later, points) {
-  let changed = 0;
-  for (const [left, top] of points) {
-    let maximum = 0;
-    for (let y = Math.round(top) - 1; y <= Math.round(top) + 1; y++) for (let x = Math.round(left) - 1; x <= Math.round(left) + 1; x++) {
-      if (x < 0 || y < 0 || x >= Math.min(earlier.width, later.width) || y >= Math.min(earlier.height, later.height)) continue;
-      const a = earlier.pixel(x, y), b = later.pixel(x, y);
-      maximum = Math.max(maximum, ...a.map((value, index) => Math.abs(value - b[index])));
-    }
-    if (maximum >= 12) changed++;
+function strokePointChanged(earlier, later, [left, top]) {
+  for (let y = Math.round(top) - 1; y <= Math.round(top) + 1; y++) for (let x = Math.round(left) - 1; x <= Math.round(left) + 1; x++) {
+    if (x < 0 || y < 0 || x >= Math.min(earlier.width, later.width) || y >= Math.min(earlier.height, later.height)) continue;
+    const a = earlier.pixel(x, y), b = later.pixel(x, y);
+    if (Math.max(...a.map((value, index) => Math.abs(value - b[index]))) >= 12) return true;
   }
-  return changed;
+  return false;
+}
+
+function registeredBitmap(bitmap, viewport) {
+  const [width, height] = viewport;
+  const scaleX = bitmap.width / width;
+  const scaleY = bitmap.height / height;
+  acquire(Number.isFinite(scaleX) && scaleX > 0 && Math.abs(scaleX - scaleY) < .01,
+    'compositor raster and sampled CSS viewport have incompatible sizes');
+  return { width, height, pixel(x, y) {
+    return bitmap.pixel(Math.floor((x + .5) * scaleX), Math.floor((y + .5) * scaleY));
+  } };
+}
+
+function nearestFrame(frames, at, earliest, latest) {
+  return frames.filter(frame => frame.wall >= earliest && frame.wall <= latest)
+    .sort((left, right) => Math.abs(left.wall - at) - Math.abs(right.wall - at))[0];
+}
+
+async function saveCastFrame(frame, name, start) {
+  const bytes = Buffer.from(frame.data, 'base64');
+  const file = `${name}.png`;
+  await writeFile(resolve(output, file), bytes);
+  return { file, hash: sha(bytes), elapsedMs: frame.wall - start };
+}
+
+function contoursByGeometry(frames, part) {
+  const groups = new Map();
+  for (const frame of frames) for (const mark of frame.brushes[part]) {
+    const key = `${mark.shape}:${mark.pixels[0].map(Math.round).join(',')}`;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push({ mark, frame });
+  }
+  return [...groups.values()];
+}
+
+function contourRaster(track, cast, settledBitmap, end, decode) {
+  const { mark: target, frame } = track[Math.floor(track.length / 2)];
+  const first = track[0].frame.wall;
+  const animationStart = track.find(({ mark }) => mark.animationStart !== null)?.mark.animationStart ?? first;
+  const delay = Number.parseFloat(target.delay) * (target.delay.endsWith('ms') ? 1 : 1000) || 0;
+  const origin = Math.max(first, animationStart + delay);
+  // Use fixed times relative to each stroke's observed timing. The flat control
+  // uses the same windows even if its computed animation has no start time.
+  const early = nearestFrame(cast.frames, origin + 30, first - 20, Math.min(end, origin + 115));
+  const middle = nearestFrame(cast.frames, origin + 330, origin + 215, Math.min(end, origin + 515));
+  const capture = { first, origin, early: early?.wall, middle: middle?.wall };
+  const progression = track.map(({ mark, frame }) => ({
+    wall: frame.wall, dash: mark.dash, opacity: mark.opacity, animation: mark.animation, delay: mark.delay,
+    pointer: mark.pointer, ariaHidden: mark.ariaHidden, ariaOwn: mark.ariaOwn, ariaSvg: mark.ariaSvg, focusable: mark.focusable,
+  }));
+  const original = track.map(({ mark }) => mark.original).filter(Boolean);
+  const result = { target, progression, original, capture };
+  if (!early || !middle) return { result, early, middle };
+  const firstBitmap = registeredBitmap(decode(early), frame.viewport);
+  const middleBitmap = registeredBitmap(decode(middle), frame.viewport);
+  const settled = registeredBitmap(settledBitmap, frame.viewport);
+  return { result: { ...result,
+    earlyToMid: patchMetrics(firstBitmap, middleBitmap, target.rect),
+    midToSettled: patchMetrics(middleBitmap, settled, target.rect),
+    earlyToMidOnLine: target.pixels.filter(point => strokePointChanged(firstBitmap, middleBitmap, point)).length,
+    midToSettledOnLine: target.pixels.filter(point => strokePointChanged(middleBitmap, settled, point)).length,
+    newlyPaintedOnLine: target.pixels.filter(point => !strokePointChanged(firstBitmap, settled, point) &&
+      strokePointChanged(middleBitmap, settled, point)).length,
+  }, early, middle };
+}
+
+async function prepositionWitness(page, specimen) {
+  await specimen.scrollIntoViewIfNeeded();
+  await page.evaluate(async () => {
+    let previous = '';
+    let stable = 0;
+    for (let step = 0; step < 24 && stable < 4; step++) {
+      await new Promise(done => requestAnimationFrame(done));
+      const now = `${scrollX}:${scrollY}:${innerWidth}:${innerHeight}`;
+      stable = now === previous ? stable + 1 : 0;
+      previous = now;
+    }
+  });
+  return { scroll: await page.evaluate(() => [scrollX, scrollY]), specimen: await specimen.boundingBox(), gear: await settings(page).boundingBox() };
 }
 
 async function motionEntry(row, { id, url, trigger = 'direct', target = null }) {
@@ -558,19 +657,23 @@ async function motionEntry(row, { id, url, trigger = 'direct', target = null }) 
     { viewport: { width: 1440, height: 1040 }, reducedMotion: 'no-preference' }, { 'pcv:seasonal:mode': 'off' });
   row[id] = {};
   const proof = row[id];
+  let page;
+  let cast;
+  let stopped = false;
+  let stage = 'setup';
+  let cycleFloor = 0;
+  const entryURL = app(trigger === 'lesson-link' ? '/languages/python?concept=variables' : url);
   try {
     await installMotionWitness(context);
     const canvasTarget = Boolean(target && url === bigO);
     if (canvasTarget) await installCanvasTextWitness(context);
-    const page = await context.newPage();
+    page = await context.newPage();
     captureErrors(page, proof);
     if (trigger === 'switch') {
       await ready(page, url, 'corporate', proof);
       if (target) {
         const specimen = page.locator(target).first();
-        await specimen.scrollIntoViewIfNeeded();
-        await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
-        proof.preposition = { scroll: await page.evaluate(() => [scrollX, scrollY]), specimen: await specimen.boundingBox(), gear: await settings(page).boundingBox() };
+        proof.preposition = await prepositionWitness(page, specimen);
         assert.ok(proof.preposition.specimen && proof.preposition.specimen.y >= 40 &&
           proof.preposition.specimen.y + proof.preposition.specimen.height <= 1040, 'visual specimen has to fit in the browser before entering Calligraphy');
         if (canvasTarget) proof.chartBefore = await chartText(specimen, 'corporate');
@@ -578,15 +681,17 @@ async function motionEntry(row, { id, url, trigger = 'direct', target = null }) 
     } else if (trigger === 'lesson-link') {
       await ready(page, '/', 'calligraphy', proof);
       await page.waitForFunction(() => window.__paperMotionWitness?.cycles[0]?.end);
-      await page.evaluate(() => { window.__paperMotionWitness.cycles.length = 0; });
+      cycleFloor = await page.evaluate(() => window.__paperMotionWitness.cycles.at(-1).id);
     }
-    const cast = await startScreencast(context, page);
+    stage = 'start compositor';
+    cast = await startScreencast(context, page);
+    stage = 'perform entrance';
     if (trigger === 'direct') {
       const navigation = await page.goto(app(url), { waitUntil: 'domcontentloaded', timeout: 25000 });
       assert.equal(navigation.status(), 200);
     } else if (trigger === 'lesson-link') {
       await Promise.all([
-        page.waitForURL(app('/languages/python?concept=variables')),
+        page.waitForURL(entryURL),
         page.getByRole('link', { name: 'Start: Track a variable', exact: true }).click(),
       ]);
     } else {
@@ -596,7 +701,9 @@ async function motionEntry(row, { id, url, trigger = 'direct', target = null }) 
       await gear.click();
       await choice(page.getByRole('menu'), 'Calligraphy').click({ timeout: 4000 });
     }
-    await page.waitForFunction(() => window.__paperMotionWitness?.cycles.length, undefined, { timeout: 5000 });
+    stage = 'locate entrance cycle';
+    await page.waitForFunction(({ floor, href }) => window.__paperMotionWitness?.cycles.some(cycle => cycle.id > floor && cycle.url === href),
+      { floor: cycleFloor, href: entryURL }, { timeout: 5000 });
     const live = await page.evaluate(() => ({
       heading: document.querySelector('h1, .js-content-inner h2')?.textContent?.trim(),
       writing: document.documentElement.hasAttribute('data-writing'),
@@ -607,10 +714,14 @@ async function motionEntry(row, { id, url, trigger = 'direct', target = null }) 
       }).map(el => el.getAttribute('aria-label') ?? el.textContent?.trim()).slice(0, 10),
     }));
     proof.during = live;
-    await page.waitForFunction(() => window.__paperMotionWitness?.cycles[0]?.end, undefined, { timeout: 2500 });
+    stage = 'observe entrance settlement';
+    await page.waitForFunction(({ floor, href }) => window.__paperMotionWitness?.cycles.some(cycle => cycle.id > floor && cycle.url === href && cycle.end),
+      { floor: cycleFloor, href: entryURL }, { timeout: 2500 });
     await cast.stop();
+    stopped = true;
+    stage = 'read settled and compositor evidence';
     const settled = await snapshot(page, `${id}-settled`);
-    const cycles = await page.evaluate(() => window.__paperMotionWitness.cycles);
+    const cycles = await page.evaluate(floor => window.__paperMotionWitness.cycles.filter(cycle => cycle.id > floor), cycleFloor);
     assert.equal(cycles.length, 1, `${id}: duplicate entry cycle`);
     const { start, end, frames, finished } = cycles[0];
     proof.lifecycle = { url: cycles[0].url, start, end, duration: end - start, paint: await page.evaluate(() => performance.getEntriesByType('paint').map(({ name, startTime }) => ({ name, startTime }))) };
@@ -618,55 +729,48 @@ async function motionEntry(row, { id, url, trigger = 'direct', target = null }) 
     const settledMetrics = png(settled.bytes);
     proof.settled = { file: settled.file, hash: settled.hash };
     proof.capturedFrameTimes = cast.frames.map(frame => Math.round(frame.wall - start));
-    const selectFrame = (near, earliest, latest) => cast.frames.filter(frame => frame.wall - start >= earliest && frame.wall - start <= latest)
-      .sort((a, b) => Math.abs(a.wall - start - near) - Math.abs(b.wall - start - near))[0];
-    const early = selectFrame(90, 0, 245);
-    const mid = selectFrame(410, 250, 700);
-    const saved = {};
-    for (const [phase, frame] of Object.entries({ early, mid })) {
-      if (!frame) continue;
-      const bytes = Buffer.from(frame.data, 'base64');
-      const file = `${id}-${phase}.png`;
-      await writeFile(resolve(output, file), bytes);
-      saved[phase] = png(bytes);
-      proof[phase] = { file, hash: sha(bytes), elapsedMs: frame.wall - start };
-    }
     proof.sampled = frames;
+    assert.ok(end - start <= 1400, `${id}: writing marker stayed active ${end - start} ms`);
+    const interruption = proof.windowEvents.find(event => ['scroll', 'resize'].includes(event.type) &&
+      event.trusted && event.wall >= start && Math.abs(event.wall - end) <= 20);
+    if (interruption) proof.interruption = interruption;
+    if (interruption && frames.length === 0) assert.fail(`${id}: entrance ended without a complete frame at a trusted ${interruption.type}`);
+    acquire(frames.length > 0, `${id}: no complete in-page sample before the writing marker disappeared`);
+    acquire(finished, `${id}: the lifecycle observer could not sample the end of this cycle`);
+    const firstSample = frames[0].wall;
+    const early = nearestFrame(cast.frames, firstSample + 90, firstSample - 34, Math.min(end, firstSample + 230));
+    const mid = nearestFrame(cast.frames, firstSample + 410, firstSample + 250, Math.min(end, firstSample + 700));
+    if (early) proof.early = await saveCastFrame(early, `${id}-early`, start);
+    if (mid) proof.mid = await saveCastFrame(mid, `${id}-mid`, start);
+    const decoded = new Map();
+    const decode = frame => {
+      if (!decoded.has(frame)) {
+        if (decoded.size >= 12) decoded.delete(decoded.keys().next().value);
+        decoded.set(frame, png(Buffer.from(frame.data, 'base64')));
+      }
+      return decoded.get(frame);
+    };
     proof.regions = {};
     for (const part of brushParts) {
-      const geometries = new Map();
-      for (const frame of frames) for (const mark of frame.brushes[part]) {
-        // Distinguish parallel strokes and repeated SVG arrows that share a d
-        // attribute. Only aggregate a single contour at the same screen point.
-        const id = `${mark.shape}:${mark.pixels[0].map(value => Math.round(value)).join(',')}`;
-        if (!geometries.has(id)) geometries.set(id, []);
-        geometries.get(id).push(mark);
-      }
-      if (!geometries.size) continue;
-      const assessed = [...geometries.values()].map(marks => {
-        const target = marks[Math.floor(marks.length / 2)];
-        const progression = marks.map(({ dash, opacity, animation, delay }) => ({ dash, opacity, animation, delay }));
-        const original = marks.map(mark => mark.original).filter(Boolean);
-        const deltas = early && mid ? {
-          earlyToMid: patchMetrics(saved.early, saved.mid, target.rect),
-          midToSettled: patchMetrics(saved.mid, settledMetrics, target.rect),
-          earlyToMidOnLine: strokePixels(saved.early, saved.mid, target.pixels),
-          midToSettledOnLine: strokePixels(saved.mid, settledMetrics, target.pixels),
-        } : {};
-        return { target, progression, original, ...deltas };
-      });
-      const rank = row => Math.min(row.earlyToMidOnLine ?? 0, row.midToSettledOnLine ?? 0);
-      assessed.sort((a, b) => rank(b) - rank(a) || b.progression.length - a.progression.length);
-      const [strongest, ...others] = assessed;
-      proof.regions[part] = { ...strongest, alternativeContours: others.map(({ target, earlyToMidOnLine, midToSettledOnLine }) =>
-        ({ rect: target.rect, earlyToMidOnLine, midToSettledOnLine })) };
+      const assessed = contoursByGeometry(frames, part).map(track => contourRaster(track, cast, settledMetrics, end, decode));
+      if (!assessed.length) continue;
+      const rank = ({ result }) => Math.min(result.earlyToMidOnLine ?? -1, result.midToSettledOnLine ?? -1, result.newlyPaintedOnLine ?? -1);
+      assessed.sort((a, b) => rank(b) - rank(a) || b.result.progression.length - a.result.progression.length);
+      const [{ result, early: earlyMark, middle: middleMark }, ...others] = assessed;
+      proof.regions[part] = { ...result, alternativeContours: others.map(({ result: alternative }) =>
+        ({ rect: alternative.target.rect, capture: alternative.capture,
+          earlyToMidOnLine: alternative.earlyToMidOnLine, midToSettledOnLine: alternative.midToSettledOnLine,
+          newlyPaintedOnLine: alternative.newlyPaintedOnLine })) };
+      if (earlyMark) proof.regions[part].earlyImage = await saveCastFrame(earlyMark, `${id}-${part}-early`, start);
+      if (middleMark) proof.regions[part].middleImage = await saveCastFrame(middleMark, `${id}-${part}-mid`, start);
     }
-    assert.ok(frames.length > 0, `${id}: no complete animation frame before the writing marker disappeared`);
+    decoded.clear();
+    acquire(early && mid, `${id}: compositor did not supply early and middle screenshots`);
     const nearestSample = frame => frames.reduce((a, b) => Math.abs(a.wall - frame.wall) < Math.abs(b.wall - frame.wall) ? a : b);
-    const phases = { ...(early ? { early: [nearestSample(early), saved.early] } : {}),
-      ...(mid ? { mid: [nearestSample(mid), saved.mid] } : {}), settled: [finished, settledMetrics] };
+    const phases = { early: [nearestSample(early), decode(early)], mid: [nearestSample(mid), decode(mid)], settled: [finished, settledMetrics] };
     proof.readability = Object.fromEntries(Object.entries(phases).map(([phase, [sample, bitmap]]) => [phase,
-      Object.fromEntries(Object.entries(sample.texts).filter(([, text]) => text).map(([key, text]) => [key, rasterTextWitness(bitmap, text)]))]));
+      Object.fromEntries(Object.entries(sample.texts).filter(([, text]) => text)
+        .map(([key, text]) => [key, rasterTextWitness(registeredBitmap(bitmap, sample.viewport), text)]))]));
     proof.values = { early: early && nearestSample(early).values, mid: mid && nearestSample(mid).values, settled: finished.values };
     proof.finishedDecoration = { overlay: finished.overlay, contours: Object.values(finished.brushes).flat().length };
     if (canvasTarget) {
@@ -676,8 +780,6 @@ async function motionEntry(row, { id, url, trigger = 'direct', target = null }) 
       assert.deepEqual(endpoints(asData(proof.chartAfter.labels)), endpoints(asData(proof.chartBefore.labels)),
         'Canvas scale endpoints changed across the paper entrance');
     }
-    assert.ok(end - start <= 1400, `${id}: writing marker stayed active ${end - start} ms`);
-    assert.ok(early && mid, `${id}: compositor did not supply early and middle screenshots`);
     proof.inFlightLive = frames.find(frame => frame.chrome.headings.length && frame.chrome.hitButtons.length) ?? null;
     assert.ok(proof.inFlightLive || target && frames.some(frame => frame.chrome.hitButtons.length && frame.texts.reading),
       `${id}: no readable document content and hit-tested control in an actual in-flight frame`);
@@ -697,34 +799,103 @@ async function motionEntry(row, { id, url, trigger = 'direct', target = null }) 
         `${id}: ${phase} ${key} lacks 4.5:1 against its painted paper sample`);
     }
     return proof;
-  } finally { await context.close(); }
+  } catch (error) {
+    proof.failureStage = stage;
+    if (error.name === 'TimeoutError' && ['locate entrance cycle', 'observe entrance settlement'].includes(stage)) {
+      const state = await page.evaluate(() => {
+        const witness = window.__paperMotionWitness;
+        return { url: location.href, now: performance.timeOrigin + performance.now(),
+          writing: document.documentElement.hasAttribute('data-writing'),
+          latestStart: witness?.writingEdges.findLast(edge => edge.writing) };
+      }).catch(() => null);
+      proof.timeout = { state, error: error.message };
+      if (stage === 'observe entrance settlement' && state?.writing && state.latestStart?.url === entryURL &&
+          state.now - state.latestStart.wall > 1400) assert.fail(`${id}: observed writing marker still active beyond 1400 ms`);
+      throw new AcquisitionError(`${id}: ${stage} timed out`, { cause: error });
+    }
+    throw error;
+  } finally {
+    if (cast && !stopped) await cast.stop().catch(error => { proof.castStopError = error.message; });
+    if (page) {
+      proof.finalWitness = await page.evaluate(() => {
+        const witness = window.__paperMotionWitness;
+        return { url: location.href, writing: document.documentElement.hasAttribute('data-writing'),
+          cycles: witness?.cycles.map(({ id, url, start, end, frames }) => ({ id, url, start, end,
+            frameCount: frames.length, firstFrame: frames[0]?.wall, lastFrame: frames.at(-1)?.wall })),
+          writingEdges: witness?.writingEdges, events: witness?.events };
+      }).catch(error => ({ error: error.message }));
+    }
+    if (cast) {
+      proof.finalCastTimes = cast.frames.map(frame => frame.wall);
+      if (proof.failureStage && !proof.settled) {
+        const anchor = proof.finalWitness?.cycles?.at(-1)?.start;
+        const near = anchor && nearestFrame(cast.frames, anchor + 350, anchor - 100, anchor + 1200);
+        if (near) proof.failureImage = await saveCastFrame(near, `${id}-diagnostic`, anchor);
+      }
+    }
+    await context.close();
+  }
 }
 
 function requirePaint(proof, keys) {
   for (const key of keys) {
     const record = proof.regions?.[key];
     assert.ok(record, `${key}: no actual viewport specimen`);
-    assert.equal(record.target.pointer, 'none', `${key}: decorative mark can steal a pointer hit`);
-    assert.equal(record.target.ariaHidden, true, `${key}: decorative mark revealed to assistive technology`);
-    assert.equal(record.target.focusable, 'false', `${key}: decorative mark is focusable`);
-    const offsets = record.progression.filter(frame => frame.animation !== 'none').map(frame => frame.dash);
-    assert.ok(new Set(offsets).size >= 3 && Math.max(...offsets) - Math.min(...offsets) >= .2, `${key}: no actual evolving brush dash`);
-    assert.ok(record.earlyToMidOnLine >= 4 && record.midToSettledOnLine >= 4, `${key}: no actual early-to-middle-to-settled pixels on the brush line`);
+    const captured = proof.sampled.flatMap(frame => frame.brushes[key]);
+    assert.ok(captured.every(mark => mark.pointer === 'none'), `${key}: decorative mark can steal a pointer hit`);
+    assert.ok(captured.every(mark => mark.ariaHidden), `${key}: decorative mark revealed to assistive technology`);
+    assert.ok(captured.every(mark => mark.focusable === 'false'), `${key}: decorative mark is focusable`);
     if (key === 'diagram') {
       assert.ok(record.original.length > 0 && record.original.every(item => item.shape === record.target.shape &&
         item.mask === 'none' && item.animation === 'none' && item.opacity >= .99 && item.visibility === 'visible' && item.stroke !== 'none'),
       'diagram: original mark did not stay painted and distinct from its aria-hidden clone');
     }
+    acquire(record.earlyImage && record.middleImage, `${key}: compositor missed the per-contour phase windows`);
+    const offsets = record.progression.filter(frame => frame.animation !== 'none' && Number.isFinite(frame.dash)).map(frame => frame.dash);
+    const dashProgress = new Set(offsets).size >= 3 && Math.max(...offsets) - Math.min(...offsets) >= .2;
+    const rasterProgress = record.earlyToMidOnLine >= 4 && record.midToSettledOnLine >= 4 && record.newlyPaintedOnLine >= 4;
+    record.progressChecks = { distinctOffsets: new Set(offsets).size, dashTravel: offsets.length ? Math.max(...offsets) - Math.min(...offsets) : 0,
+      dashProgress, rasterProgress };
+    if (!rasterProgress) throw new BrushProgressError({ message: `${key}: no actual early-to-middle-to-settled pixels on the brush line` });
+    assert.ok(dashProgress, `${key}: no actual evolving brush dash despite changed raster pixels`);
   }
+}
+
+function focusRaster(earlier, focused, rects, brushRects) {
+  let samples = 0;
+  const detectable = new Set();
+  for (const rect of rects) {
+    const left = Math.max(0, Math.floor(rect.left - 9));
+    const right = Math.min(focused.width, Math.ceil(rect.right + 9));
+    const lo = Math.max(0, Math.floor(rect.top - 9));
+    const hi = Math.min(focused.height, Math.ceil(rect.bottom + 9));
+    for (let y = lo; y < hi; y++) for (let x = left; x < right; x++) {
+      if (Math.min(Math.abs(x - rect.left), Math.abs(x - rect.right),
+        Math.abs(y - rect.top), Math.abs(y - rect.bottom)) > 6) continue;
+      if (brushRects.some(brush => x >= brush.left && x <= brush.right && y >= brush.top && y <= brush.bottom)) continue;
+      const actual = focused.pixel(x, y);
+      const before = earlier.pixel(x, y);
+      if (Math.max(...actual.map((value, channel) => Math.abs(value - before[channel]))) < 12) continue;
+      samples++;
+      for (const [nx, ny] of [[x - 4, y], [x + 4, y], [x, y - 4], [x, y + 4]]) {
+        if (nx < left || nx >= right || ny < lo || ny >= hi) continue;
+        if (contrast(actual, focused.pixel(nx, ny)) >= 3 && contrast(before, earlier.pixel(nx, ny)) < 3) detectable.add(`${x},${y}`);
+      }
+    }
+  }
+  return { samples, detectableEdges: detectable.size };
 }
 
 async function focusDuringBrush(proof) {
   const context = await contextFor('calligraphy', {
     viewport: { width: 1440, height: 1040 }, reducedMotion: 'no-preference',
   }, { 'pcv:seasonal:mode': 'off' });
+  let cast;
+  let stopped = false;
   try {
     await installMotionWitness(context);
     const page = await context.newPage();
+    cast = await startScreencast(context, page);
     const response = await page.goto(app('/'), { waitUntil: 'domcontentloaded' });
     assert.equal(response?.status(), 200);
     await page.waitForFunction(() => document.documentElement.hasAttribute('data-writing'), undefined, { timeout: 6000 });
@@ -733,51 +904,75 @@ async function focusDuringBrush(proof) {
       const { left, top, right, bottom, width, height } = el.getBoundingClientRect();
       const css = getComputedStyle(el);
       const surface = document.elementFromPoint(left + width / 2, top + height / 2);
+      const wrapper = el.closest('.MuiInputBase-root, .MuiButtonBase-root');
+      const edges = wrapper && wrapper !== el ? [el, wrapper] : [el];
+      const rects = edges.map(node => {
+        const { left, top, right, bottom } = node.getBoundingClientRect();
+        return { left, top, right, bottom };
+      });
       return { label: el.getAttribute('aria-label') ?? el.textContent.trim().slice(0, 80), writing: document.documentElement.hasAttribute('data-writing'),
-        rect: { left, top, right, bottom, width, height }, hit: el.contains(surface), focusVisible: el.matches(':focus-visible'),
+        rect: { left, top, right, bottom, width, height }, rects, hit: el.contains(surface), focusVisible: el.matches(':focus-visible'),
         outline: { width: css.outlineWidth, color: css.outlineColor, style: css.outlineStyle, offset: css.outlineOffset },
         shadow: css.boxShadow, border: css.borderColor, background: css.backgroundColor, mask: css.maskImage,
-        opacity: Number(css.opacity), visibility: css.visibility, scroll: [scrollX, scrollY], url: location.href };
+        opacity: Number(css.opacity), visibility: css.visibility, scroll: [scrollX, scrollY], url: location.href,
+        viewport: [innerWidth, innerHeight], wall: performance.timeOrigin + performance.now() };
     });
 
     proof.steps = [];
     for (let i = 0; i < 9; i++) {
+      const before = await page.evaluate(() => ({ wall: performance.timeOrigin + performance.now(), scroll: [scrollX, scrollY] }));
       await page.keyboard.press('Tab');
       const state = await focus();
-      proof.steps.push(state);
-      if (state.writing && state.focusVisible && state.hit && state.rect.height >= 24 &&
-          (state.outline.style !== 'none' && Number.parseFloat(state.outline.width) > 0 || state.shadow !== 'none')) break;
+      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      const after = await focus();
+      proof.steps.push({ ...state, before, after });
+      if (!after.writing) break;
     }
-    const record = proof.steps.at(-1);
-    assert.ok(record.writing && record.focusVisible && record.hit && record.opacity >= .99 && record.mask === 'none' &&
-      record.visibility === 'visible', 'native Tab failed to show and hit a real focus target during the brush entrance');
-    assert.ok(record.rect.height >= 24 && record.rect.width >= 24, 'focused control is below the 24px hit-size threshold');
-    const photo = await snapshot(page, 'paper-focus-during-brush');
-    proof.image = { file: photo.file, hash: photo.hash };
-    const bitmap = png(photo.bytes);
-    const focusColor = record.outline.style === 'none' ? colorTokens(record.shadow.match(/rgba?\([^)]+\)/)?.[0] ?? '') : colorTokens(record.outline.color);
-    const lo = Math.max(0, Math.floor(record.rect.top - 9));
-    const hi = Math.min(bitmap.height, Math.ceil(record.rect.bottom + 9));
-    const left = Math.max(0, Math.floor(record.rect.left - 9));
-    const right = Math.min(bitmap.width, Math.ceil(record.rect.right + 9));
-    const edgeContrasts = [];
-    for (let y = lo; y < hi; y++) for (let x = left; x < right; x++) {
-      if (Math.min(Math.abs(x - record.rect.left), Math.abs(x - record.rect.right),
-        Math.abs(y - record.rect.top), Math.abs(y - record.rect.bottom)) > 6) continue;
-      const actual = bitmap.pixel(x, y);
-      if (focusColor.length < 3 || Math.max(...actual.map((value, index) => Math.abs(value - focusColor[index]))) > 40) continue;
-      for (const [nx, ny] of [[x - 4, y], [x + 4, y], [x, y - 4], [x, y + 4]]) {
-        if (nx >= left && nx < right && ny >= lo && ny < hi) edgeContrasts.push(contrast(actual, bitmap.pixel(nx, ny)));
+    await cast.stop();
+    stopped = true;
+    const cycles = await page.evaluate(() => window.__paperMotionWitness.cycles.map(({ start, end, frames }) => ({
+      start, end, frames: frames.map(frame => ({ wall: frame.wall,
+        brushes: Object.values(frame.brushes).flat().map(mark => mark.rect) })),
+    })));
+    const live = proof.steps.filter(record => record.writing && record.after.writing && record.focusVisible && record.hit &&
+      record.after.label === record.label && record.opacity >= .99 && record.mask === 'none' && record.visibility === 'visible' &&
+      record.rect.height >= 24 && record.rect.width >= 24);
+    assert.ok(live.length, 'native Tab failed to show and hit a real 24px focus target during the brush entrance');
+    let winner;
+    for (const record of live) {
+      if (String(record.before.scroll) !== String(record.scroll) || String(record.after.scroll) !== String(record.scroll)) {
+        record.rasterAcquisition = 'scroll changed across the native Tab';
+        continue;
       }
+      const before = nearestFrame(cast.frames, record.before.wall, record.before.wall - 70, record.before.wall);
+      const after = nearestFrame(cast.frames, record.after.wall, record.wall, record.after.wall);
+      if (!before || !after) {
+        record.rasterAcquisition = 'missing pre-Tab or focused compositor frame';
+        continue;
+      }
+      const frameBitmap = frame => registeredBitmap(png(Buffer.from(frame.data, 'base64')), record.viewport);
+      const brushRects = cycles.flatMap(cycle => cycle.frames.filter(frame => frame.wall >= before.wall - 35 &&
+        frame.wall <= after.wall + 35).flatMap(frame => frame.brushes));
+      record.raster = focusRaster(frameBitmap(before), frameBitmap(after), record.rects, brushRects);
+      record.beforeImage = await saveCastFrame(before, `paper-focus-${proof.steps.indexOf(record) + 1}-before`, record.before.wall);
+      record.afterImage = await saveCastFrame(after, `paper-focus-${proof.steps.indexOf(record) + 1}-during`, record.before.wall);
+      if (record.raster.detectableEdges >= 4) { winner = record; break; }
     }
-    proof.focusRaster = { samples: edgeContrasts.length, detectableEdges: edgeContrasts.filter(ratio => ratio >= 3).length };
-    assert.ok(proof.focusRaster.detectableEdges >= 4, 'no visibly rasterized 3:1 focus edge against adjacent colors');
+    acquire(live.some(record => record.raster), 'no matched pre-Tab and in-flight focused raster at a stable viewport');
+    assert.ok(winner, 'no visibly rasterized 3:1 focus edge against adjacent colors');
+    proof.focusRaster = winner.raster;
+    proof.image = winner.afterImage;
     await page.waitForFunction(() => !document.documentElement.hasAttribute('data-writing'));
+    for (let index = proof.steps.length - 1; index > proof.steps.indexOf(winner); index--) await page.keyboard.press('Shift+Tab');
     proof.settled = await focus();
-    assert.equal(proof.settled.label, record.label);
+    assert.equal(proof.settled.label, winner.label);
     assert.equal(proof.settled.hit, true);
     assert.equal(proof.settled.focusVisible, true);
-  } finally { await context.close(); }
+  } finally {
+    if (cast && !stopped) await cast.stop().catch(error => { proof.castStopError = error.message; });
+    if (cast) proof.castTimes = cast.frames.map(frame => frame.wall);
+    await context.close();
+  }
 }
 
 async function brushCase(row) {
@@ -803,7 +998,7 @@ async function brushCase(row) {
       requirePaint(evidence, item.require);
       row.verdicts.push({ id: item.id, status: 'passed' });
     } catch (error) {
-      row.verdicts.push({ id: item.id, status: 'failed', error: error.message });
+      row.verdicts.push({ id: item.id, status: 'failed', failureKind: failureKind(error), error: error.message });
     }
   }
   if (mode !== 'flat-mutation') {
@@ -811,7 +1006,15 @@ async function brushCase(row) {
     try {
       await focusDuringBrush(row.focusDuringBrush);
       row.verdicts.push({ id: 'focus-during-brush', status: 'passed' });
-    } catch (error) { row.verdicts.push({ id: 'focus-during-brush', status: 'failed', error: error.message }); }
+    } catch (error) { row.verdicts.push({ id: 'focus-during-brush', status: 'failed', failureKind: failureKind(error), error: error.message }); }
+  }
+  if (mode === 'flat-mutation') {
+    const result = row.verdicts[0];
+    const proof = row[result.id];
+    const capturedProgress = Object.values(proof?.regions ?? {}).some(region => region.progressChecks);
+    row.mutationOutcome = result.status === 'passed' ? 'survived'
+      : result.failureKind === 'brush-progression' && capturedProgress ? 'detected'
+        : 'blocked';
   }
   assert.ok(row.verdicts.every(item => item.status === 'passed'), row.verdicts.filter(item => item.error).map(item => `${item.id}: ${item.error}`).join('\n'));
 }
@@ -973,6 +1176,8 @@ async function codeCase(row) {
     });
     const widths = row.font.advances.map(sample => sample.dom);
     row.font.advanceSpread = Math.max(...widths) - Math.min(...widths);
+    if (mode === 'proportional-mutation' && widths.every(width => Number.isFinite(width) && width > 0) &&
+        row.font.advanceSpread > 0.2) row.mutationOutcome = 'detected';
     assert.ok(widths.every(width => width > 0) && row.font.advanceSpread <= 0.2, `actual code glyph advances differ by ${row.font.advanceSpread}px`);
     assert.ok(row.font.fonts.some(name => /recursive/i.test(name)), 'Recursive code font did not load');
     for (const pair of [['0', 'O'], ['1', 'l'], ['l', 'I'], ['-', '='], ['{', '}'], ['"', "'"]]) {
@@ -980,7 +1185,10 @@ async function codeCase(row) {
       assert.notEqual(a, b, `indistinguishable raster glyphs ${pair.join('/')}`);
     }
     row.font.advances = row.font.advances.map(({ bitmap, ...glyph }) => ({ ...glyph, rasterSha256: sha(bitmap) }));
-    if (mode === 'proportional-mutation') return;
+    if (mode === 'proportional-mutation') {
+      row.mutationOutcome = 'survived';
+      return;
+    }
     await forLoopStep(page, 'Create List').waitFor();
     row.traceBefore = await forLoopStep(page, 'Create List').innerText();
     const sourceWord = await code.evaluate(pre => {
@@ -1420,7 +1628,9 @@ try {
   await writeFile(resultPath, JSON.stringify(report, null, 2));
 }
 
-if (report.cases.some(item => item.status === 'failed')) process.exitCode = 1;
+if (report.cases.some(item => item.status === 'failed')) {
+  process.exitCode = report.cases.some(item => item.mutationOutcome === 'blocked') ? 2 : 1;
+}
 
 async function reflowCaseBaseline(row) {
   row.layouts = [];

@@ -88,7 +88,7 @@ PAPER_MODE=baseline PAPER_CASES=theme-state,reflow node "$driver/observe.mjs" ht
 printf 'browser=%s\nbaseline=%s\n' "$browser" "$baseline_exit" > "$evidence/exits.txt"
 
 mutate() {
-  local mode=$1 dirname=$2 source=$3 substitute=$4 requested=$5 check=$6
+  local mode=$1 dirname=$2 source=$3 substitute=$4 requested=$5
   local assets="$root/candidate/.next/static/css" asset before after status=0
   asset=$(grep -rlF -- "$source" "$assets" | sed -n '1p')
   [[ -f $asset ]]
@@ -100,12 +100,14 @@ mutate() {
   cp "$root/mutation.css" "$asset"
   test "$before" = "$(sha256sum "$asset" | cut -d' ' -f1)"
   printf '%s=%s original=%s mutated=%s\n' "$mode" "$status" "$before" "$after" >> "$evidence/exits.txt"
-  [[ $status == 1 && $before != "$after" ]] && grep -qiF "$check" "$evidence/$dirname.log"
+  [[ $status == 1 && $before != "$after" ]] && node --input-type=module -e 'import fs from "node:fs"; const report=JSON.parse(fs.readFileSync(process.argv[1],"utf8")); if(!report.cases.some(entry=>entry.mutationOutcome==="detected"))process.exit(1);' "$evidence/$dirname/paper-observations.json"
 }
 
 mono=$(grep -rhEo 'font-variation-settings:[^;}]*MONO[^;}]+' "$root/candidate/.next/static/css" | sed -n '1p')
 proportional=$(node --input-type=module -e 'const original=process.argv[1]; const changed=original.replace(/(MONO["\x27])\s+1\b/, "$1 0"); if(changed===original)throw Error("Expected true fixed-width axis in built CSS"); process.stdout.write(changed)' "$mono")
-mutate proportional-mutation mutation-mono "$mono" "$proportional" code 'width'
-mutate flat-mutation mutation-brush '--calligraphy-entrance:write-in' '--calligraphy-entrance:none' brush 'no evolving computed brush'
+mono_gate=0
+mutate proportional-mutation mutation-mono "$mono" "$proportional" code || mono_gate=$?
+brush_gate=0
+mutate flat-mutation mutation-brush '--calligraphy-entrance:write-in' '--calligraphy-entrance:none' brush || brush_gate=$?
 git -C "$root/candidate" diff --quiet HEAD --
-[[ $browser == 0 && $baseline_exit == 0 ]]
+[[ $browser == 0 && $baseline_exit == 0 && $mono_gate == 0 && $brush_gate == 0 ]]
