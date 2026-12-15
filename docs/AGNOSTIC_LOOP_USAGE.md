@@ -250,9 +250,9 @@ ancestry alone is insufficient.
 
 After deployment, keep that accepted report and its review history intact. Before
 advancing the item to local `shipped`, use a `testing-deployment-observation`
-activity whose dependency is the testing-report activity. Give the production
-activity the criteria for the cases it covers. A single observation can cover
-several pending cases. Separate activities of this kind need disjoint criteria.
+activity. Give the production activity the criteria for the cases it covers.
+A single observation can cover several pending cases. Separate activities of
+this kind need disjoint criteria.
 
 Admit an implementation-independent `verifier` with the accepted testing report
 as an assignment input (`inputs` maps the report ID to its exact hash). Import a

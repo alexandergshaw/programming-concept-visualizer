@@ -79,7 +79,7 @@ function deployCasesObserved(state: LoopState, context: Context, item: string, r
       const { postDeployFor } = record as Partial<TestingDeploymentObservation>;
       const author = state.assignments[artifact.assignment];
       if (record.status !== 'passed' || record.observedAt <= 0 || author?.role !== 'verifier' || author.status !== 'finished' ||
-          author.inputs[report.id] !== report.hash || !artifact.inputs.includes(report.id) || !activity.dependencies.includes(report.activity) ||
+          author.inputs[report.id] !== report.hash || !artifact.inputs.includes(report.id) ||
           Object.values(state.artifacts).some(other => other.activity === activity.id && other.version > artifact.version) ||
           postDeployFor?.report !== report.id || postDeployFor.hash !== report.hash || !strings(postDeployFor.cases) ||
           !postDeployFor.cases.length || new Set(postDeployFor.cases).size !== postDeployFor.cases.length ||

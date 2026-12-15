@@ -147,7 +147,8 @@ describe('independent mandatory testing-phase contract', () => {
     pendingProduction(f, 'sibling', 'live-only');
     pendingProduction(f, 'second', 'works');
     const first = acceptedDeployment(f, 'proof-one', 'live-only', ['first']);
-    acceptedDeployment(f, 'proof-two', 'works', ['second']);
+    const second = acceptedDeployment(f, 'proof-two', 'works', ['second']);
+    second.activity.dependencies = [];
     expect(f.assess()).toMatchObject({ complete: true, productionComplete: false, postDeployPending: ['sibling'],
       pendingRequirements: ['live-only'], observedProductionRequirements: [] });
     first.observation.postDeployFor.cases.push('sibling');
