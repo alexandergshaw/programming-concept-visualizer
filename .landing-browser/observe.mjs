@@ -288,6 +288,11 @@ async function inspectVisibleFocus(page, index, evidence, allowWheel = false) {
       const node = document.elementFromPoint(x, y);
       return node === active || face.contains(node) || Boolean(active.labels?.[0]?.contains(node));
     };
+    const top = Math.max(0, rect.top);
+    const bottom = Math.min(innerHeight, rect.bottom);
+    const visiblePoint = top < bottom && center[0] >= 0 && center[0] < innerWidth
+      ? { x: center[0], y: (top + bottom) / 2, hit: ownHit(center[0], (top + bottom) / 2) }
+      : null;
     const insetProbe = offset < 0 ? Math.max(1, -offset - width / 2) : 2;
     const edgeHits = [
       [center[0], rect.top + insetProbe], [center[0], rect.bottom - insetProbe],
@@ -299,7 +304,7 @@ async function inspectVisibleFocus(page, index, evidence, allowWheel = false) {
       outlineWidth: style.outlineWidth, outlineOffset: style.outlineOffset, outsideExtent: extent,
       outlineColor: style.outlineColor, hitSize: [rect.width, rect.height],
       active: document.activeElement === active && active.matches(':focus-visible'),
-      hit: ownHit(...center), edgeHits,
+      hit: ownHit(...center), visiblePoint, edgeHits,
     };
   });
 
@@ -310,14 +315,56 @@ async function inspectVisibleFocus(page, index, evidence, allowWheel = false) {
     const fitsHorizontally = () => witness.outline[0] >= -1 && witness.outline[2] <= witness.viewport[0] + 1;
     const fitsVertically = () => witness.outline[1] >= -1 && witness.outline[3] <= witness.viewport[1] + 1;
     const hasOutline = () => witness.outlineStyle !== 'none' && parseFloat(witness.outlineWidth) >= 1;
-    assert.ok(witness.active && witness.hit && hasOutline(), `${label} did not receive visible, hittable keyboard focus`);
+    const nativeTab = allowWheel && label === 'start';
+    if (nativeTab) {
+      const start = Date.now();
+      const samples = [];
+      receipt.nativeTab = { input: 'xdotool Tab', samples, stable: false, elapsedMs: 0 };
+      let stableSamples = 0;
+      for (let count = 0; count < 18 && Date.now() - start < 900; count++) {
+        const painted = await page.evaluate(() => new Promise(resolve => {
+          let first = 0;
+          let second = 0;
+          const finish = (value) => {
+            clearTimeout(timer);
+            cancelAnimationFrame(first);
+            cancelAnimationFrame(second);
+            resolve(value);
+          };
+          const timer = setTimeout(() => finish(false), 75);
+          first = requestAnimationFrame(() => { second = requestAnimationFrame(() => finish(true)); });
+        }));
+        const previous = witness;
+        witness = await focused(locator);
+        const steady = Math.abs(witness.scroll[1] - previous.scroll[1]) <= 0.5 &&
+          witness.outline.every((edge, index) => Math.abs(edge - previous.outline[index]) <= 0.5);
+        stableSamples = painted && steady && witness.active && witness.visiblePoint ? stableSamples + 1 : 0;
+        samples.push({
+          painted, atMs: Date.now() - start, active: witness.active, scroll: witness.scroll,
+          outline: witness.outline, visiblePoint: witness.visiblePoint,
+        });
+        if (stableSamples >= 2) break;
+      }
+      receipt.nativeTab.stable = stableSamples >= 2;
+      receipt.nativeTab.elapsedMs = Date.now() - start;
+      receipt.afterNativeTab = witness;
+      receipt.settled = witness;
+      assert.equal(witness.scroll[0], receipt.immediate.scroll[0], 'native Tab changed horizontal scroll');
+      assert.ok(witness.active && hasOutline(), 'Start never received styled keyboard focus from native Tab');
+      assert.ok(witness.visiblePoint, 'Start remained entirely outside the viewport after native Tab; no wheel was attempted');
+      assert.ok(receipt.nativeTab.stable, 'Start did not settle in the native Tab compositor window');
+      assert.ok(witness.visiblePoint.hit, 'the slice of Start revealed by native Tab is occluded');
+    } else {
+      assert.ok(witness.active && witness.hit && hasOutline(), `${label} did not receive visible, hittable keyboard focus`);
+    }
     assert.ok(fitsHorizontally(), `${label} focus outline extends outside the viewport horizontally`);
 
     for (let count = 0; allowWheel && !fitsVertically() && count < 3; count++) {
       const before = witness;
       const distance = witness.outline[1] < -1 ? witness.outline[1] - 12 : witness.outline[3] - witness.viewport[1] + 12;
       const delta = Math.sign(distance) * Math.min(120, Math.ceil(Math.abs(distance)));
-      const [x, y] = witness.center;
+      assert.ok(witness.visiblePoint?.hit, `${label} has no hittable slice to scroll by wheel`);
+      const { x, y } = witness.visiblePoint;
       await page.mouse.move(x, Math.max(1, Math.min(witness.viewport[1] - 1, y)));
       const action = { delta, before: before.scroll, after: null };
       receipt.wheel.push(action);
@@ -344,7 +391,8 @@ async function inspectVisibleFocus(page, index, evidence, allowWheel = false) {
 
   evidence.unchangedUrl = sameUrl;
   await prove('goal', radio(page, index));
-  await radio(page, index).press('Tab');
+  if (allowWheel) execFileSync('xdotool', ['key', '--clearmodifiers', 'Tab']);
+  else await radio(page, index).press('Tab');
   await prove('start', region(page).getByRole('link', { name: starts[index], exact: true }));
   assert.equal(page.url(), sameUrl, 'scrolling or moving focus navigated away from the goal selector');
 }
