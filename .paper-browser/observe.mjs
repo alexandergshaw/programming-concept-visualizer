@@ -58,6 +58,7 @@ async function observeInk(page) {
     const root = document.documentElement;
     window.__artInk = { starts: [], ends: [], frames: [] };
     window.__artGlyphAssets = [];
+    const geometry = new WeakMap();
     let active = false;
     let last = 0;
     const tick = now => {
@@ -76,12 +77,26 @@ async function observeInk(page) {
         const href = node.getAttribute('href') ?? node.getAttribute('xlink:href') ?? '';
         if (node.hasAttribute('data-brush-heading') && href.startsWith('data:image/png') &&
           window.__artGlyphAssets.length < 5 && !window.__artGlyphAssets.includes(href)) window.__artGlyphAssets.push(href);
+        const matrix = node instanceof SVGGeometryElement ? node.getScreenCTM() : null;
+        const key = matrix && [node.getAttribute('d'), matrix.a, matrix.b, matrix.c, matrix.d, matrix.e, matrix.f,
+          rect.x, rect.y, rect.width, rect.height].join('|');
+        let sample = geometry.get(node);
+        if (key && sample?.key !== key) {
+          const length = node.getTotalLength();
+          const points = length > 0 ? Array.from({ length: 24 }, (_, i) => {
+            const point = node.getPointAtLength(length * (i + 1) / 25).matrixTransform(matrix);
+            return [point.x, point.y];
+          }) : [];
+          sample = { key, points };
+          geometry.set(node, sample);
+        }
+        const points = sample?.points ?? [];
         return { tag: node.tagName, part: node.dataset.brushLine ?? null, pass: node.dataset.brushPass ?? null,
           headingMark: node.dataset.brushHeading ?? null, d: node.getAttribute('d'),
           dash: parseFloat(paint.strokeDashoffset), opacity: Number(paint.opacity), pointer: paint.pointerEvents,
           clip: paint.clipPath, mask: paint.mask, ancestryClip: node.closest('[clip-path],[mask]')?.outerHTML.split('>')[0] ?? null,
           rect: { x: rect.x, y: rect.y, width: rect.width, height: rect.height }, png: href.startsWith('data:image/png'),
-          imageLength: href.length, hidden: node.closest('[aria-hidden=true]')?.getAttribute('aria-hidden') ?? null,
+          imageLength: href.length, points, hidden: node.closest('[aria-hidden=true]')?.getAttribute('aria-hidden') ?? null,
           nativeSibling: node.previousElementSibling instanceof SVGGeometryElement && !node.previousElementSibling.hasAttribute('aria-hidden') };
       };
       const paths = [...(overlay?.querySelectorAll('path, rect, image') ?? [])].map(inspect);
@@ -91,7 +106,7 @@ async function observeInk(page) {
       });
       const box = heading?.getBoundingClientRect();
       const css = heading && getComputedStyle(heading);
-      window.__artInk.frames.push({ at: performance.timeOrigin + performance.now(), paths, diagram, heading: heading &&
+      window.__artInk.frames.push({ at: performance.timeOrigin + performance.now(), paths, diagram, scroll: [scrollX, scrollY], heading: heading &&
         { text: heading.textContent.trim(), rect: box.toJSON(), visibility: css.visibility, opacity: css.opacity, pointer: css.pointerEvents,
           mask: css.mask, select: css.userSelect } });
       requestAnimationFrame(tick);
@@ -106,6 +121,48 @@ async function observeInk(page) {
   });
 }
 
+async function registerFrames(page, source, settled, captures, start) {
+  const shortlist = [
+    ...captures.filter(frame => frame.at >= start + 12 && frame.at <= start + 220).slice(0, 16),
+    ...captures.filter(frame => frame.at >= start + 250 && frame.at <= start + 675)
+      .sort((a,b) => Math.abs(a.at - start - 410) - Math.abs(b.at - start - 410)).slice(0, 8),
+  ];
+  const read = await page.evaluate(async ({ source, settled, shortlist }) => {
+    async function pixels(data) {
+      const img = new Image(); img.src = `data:image/png;base64,${data}`; await img.decode();
+      const canvas = document.createElement('canvas'); canvas.width = img.width; canvas.height = img.height;
+      const ctx = canvas.getContext('2d'); ctx.drawImage(img, 0, 0);
+      return ctx.getImageData(0, 0, canvas.width, canvas.height);
+    }
+    const [before, after] = await Promise.all([pixels(source), pixels(settled)]);
+    const at = (raster, x, y) => {
+      const offset = (Math.floor(y * raster.height) * raster.width + Math.floor(x * raster.width)) * 4;
+      return [...raster.data.slice(offset, offset + 3)];
+    };
+    const dist = (a,b) => Math.max(...a.map((channel,i) => Math.abs(channel - b[i])));
+    const landmarks = [];
+    for (const x of [.028,.08,.175,.29,.43,.61,.72,.82,.91,.965]) for (const y of [.025,.065,.125,.24,.40,.62,.84,.945]) {
+      const previous = at(before,x,y), target = at(after,x,y);
+      if (dist(previous,target) < 25) continue;
+      if ([[-.004,0],[.004,0],[0,-.004],[0,.004]].some(([dx,dy]) =>
+        dist(previous, at(before,x+dx,y+dy)) > 10 || dist(target, at(after,x+dx,y+dy)) > 10)) continue;
+      landmarks.push({ x, y, previous, target });
+    }
+    const rows = [];
+    for (const frame of shortlist) {
+      const candidate = await pixels(frame.data);
+      if (candidate.width !== after.width || candidate.height !== after.height) throw Error('Unmatched compositor viewport');
+      const matches = landmarks.filter(({x,y,previous,target}) => {
+        const rgb = at(candidate,x,y);
+        return dist(rgb,target) <= 16 && dist(rgb,target) + 6 < dist(rgb,previous);
+      });
+      rows.push({ at: frame.at, matches: matches.length, total: landmarks.length });
+    }
+    return { landmarks, rows };
+  }, { source, settled, shortlist });
+  return { ...read, frames: shortlist.filter(frame => read.rows.some(row => row.at === frame.at && row.matches >= Math.ceil(row.total * .72))) };
+}
+
 async function rasterDifferences(page, frames, rects) {
   return page.evaluate(async ({ frames, rects }) => {
     const raster = async frame => {
@@ -116,14 +173,16 @@ async function rasterDifferences(page, frames, rects) {
     };
     const [early, middle, settled] = await Promise.all(frames.map(raster));
     const result = {};
-    for (const [name, rect] of Object.entries(rects)) {
-      if (!rect) continue;
+    for (const [name, specimen] of Object.entries(rects)) {
+      if (!specimen) continue;
+      const { rect, points = [] } = specimen;
       const sx = middle.width / innerWidth, sy = middle.height / innerHeight;
       const span = [Math.floor((rect.x - 3) * sx), Math.floor((rect.y - 3) * sy),
         Math.ceil((rect.x + rect.width + 3) * sx), Math.ceil((rect.y + rect.height + 3) * sy)];
       let growing = 0, fading = 0, earlyMiddle = 0;
       const delta = (a,b,index) => Math.max(...[0,1,2].map(c => Math.abs(a.data[index + c] - b.data[index + c])));
       for (let y = Math.max(0,span[1]); y < Math.min(middle.height,span[3]); y++) for (let x = Math.max(0,span[0]); x < Math.min(middle.width,span[2]); x++) {
+        if (points.length && !points.some(([px,py]) => Math.abs(px * sx - x) <= 2.5 && Math.abs(py * sy - y) <= 2.5)) continue;
         const index = (y * middle.width + x) * 4;
         const fromEarly = delta(early,middle,index), fromFinal = delta(middle,settled,index);
         if (fromEarly >= 10) earlyMiddle++;
@@ -148,6 +207,8 @@ async function calligraphy(row, url, width, { diagram = false, control = false, 
       .or(menu.getByRole('menuitemradio', { name: 'Calligraphy', exact: true }));
     await appearance.waitFor({ timeout });
     await observeInk(page);
+    const sourceReference = await page.screenshot();
+    row.source = await png(`${row.id}-source.png`, sourceReference);
     const cdp = await ctx.newCDPSession(page);
     const captures = [];
     cdp.on('Page.screencastFrame', frame => {
@@ -176,10 +237,13 @@ async function calligraphy(row, url, width, { diagram = false, control = false, 
     const [end] = row.ink.ends;
     assert.ok(end - start <= 1400, `${row.id} exceeded 1,400ms: ${end - start}`);
     row.compositor = captures.map(frame => Math.round(frame.at - start));
-    const nearest = (t, lo, hi) => captures.filter(frame => frame.at >= start + lo && frame.at <= Math.min(end,start + hi))
+    const registration = await registerFrames(page, sourceReference.toString('base64'), final.toString('base64'), captures, start);
+    row.registration = { landmarks: registration.landmarks, rows: registration.rows.map(({at,...rest}) => ({ elapsed: at - start, ...rest })) };
+    assert.ok(registration.landmarks.length >= 5, 'Cannot identify five independent palette landmarks between Light and settled Calligraphy');
+    const nearest = (t, lo, hi) => registration.frames.filter(frame => frame.at >= start + lo && frame.at <= Math.min(end,start + hi))
       .sort((a,b) => Math.abs(a.at - start - t) - Math.abs(b.at - start - t))[0];
     const early = nearest(75, 12, 220), middle = nearest(410, 250, 675);
-    assert.ok(early && middle, 'Compositor did not capture genuine early and middle animation frames');
+    assert.ok(early && middle, 'Compositor did not capture genuine same-Calligraphy early and middle animation frames');
     row.early = { at: early.at - start, ...await png(`${row.id}-early.png`, Buffer.from(early.data, 'base64')) };
     row.middle = { at: middle.at - start, ...await png(`${row.id}-middle.png`, Buffer.from(middle.data, 'base64')) };
     const frames = row.ink.frames;
@@ -233,17 +297,27 @@ async function calligraphy(row, url, width, { diagram = false, control = false, 
       assert.ok([...shapes.values()].some(dashes => dashes.size >= 3 && Math.max(...dashes) - Math.min(...dashes) >= .2),
         'No original native diagram sibling with visibly evolving decorative dash');
     }
-    const frame = frames.find(item => item.at >= start + 250 && item.at <= start + 650 && item.paths.some(mark => mark.png));
+    const nearestDOM = at => [...frames].sort((a,b) => Math.abs(a.at - at) - Math.abs(b.at - at))[0];
+    const frame = nearestDOM(middle.at);
+    const earlyDOM = nearestDOM(early.at);
     assert.ok(frame, 'No in-flight DOM specimen corresponding to middle compositor frame');
-    const sample = (filter, marks = frame.paths) => marks.find(mark => filter(mark) && mark.rect.x >= 0 && mark.rect.y >= 0 &&
-      mark.rect.x + mark.rect.width <= width && mark.rect.y + mark.rect.height <= (width > 500 ? 960 : 900))?.rect;
+    const settledScroll = await page.evaluate(() => [scrollX, scrollY]);
+    assert.ok([earlyDOM, frame].every(item => item.scroll.every((value,i) => Math.abs(value - settledScroll[i]) <= 1)),
+      'DOM and compositor phases are separated by a geometry-changing scroll');
+    const sample = (filter, part) => frame[part].filter(mark => filter(mark) && mark.rect.x >= 0 && mark.rect.y >= 0 &&
+      mark.rect.x + mark.rect.width <= width && mark.rect.y + mark.rect.height <= (width > 500 ? 960 : 900) &&
+      earlyDOM[part].some(earlier => earlier.tag === mark.tag && earlier.part === mark.part && earlier.pass === mark.pass && earlier.png === mark.png &&
+        ['x','y','width','height'].every(key => Math.abs(earlier.rect[key] - mark.rect[key]) <= 1.5))).slice(0, 8);
+    const specimens = { glyph: sample(mark => mark.png, 'paths'), perimeter: sample(mark => closed(mark) && (mark.part === 'surface' || mark.part === 'card'), 'paths'),
+      diagram: diagram ? sample(mark => mark.nativeSibling && mark.points.length === 24, 'diagram') : [] };
+    const indexed = Object.fromEntries(Object.entries(specimens).flatMap(([name, marks]) => marks.map((mark,i) => [`${name}-${i}`, mark])));
+    row.registeredSpecimens = Object.fromEntries(Object.entries(indexed).map(([name, mark]) => [name, { rect: mark.rect, part: mark.part, d: mark.d }]));
     row.raster = await rasterDifferences(page, [early.data, middle.data, final.toString('base64')], {
-      glyph: sample(mark => mark.png), perimeter: sample(mark => closed(mark) && (mark.part === 'surface' || mark.part === 'card')),
-      diagram: diagram ? sample(mark => mark.nativeSibling, frame.diagram) : null,
+      ...indexed,
     });
     for (const name of ['glyph', 'perimeter', ...(diagram ? ['diagram'] : [])]) {
-      const metric = row.raster[name];
-      assert.ok(metric?.growing >= 5 && metric.fading >= 5, `${row.id}: no distinct painted ${name} ink during the sweep`);
+      assert.ok(Object.entries(row.raster).some(([key, metric]) => key.startsWith(`${name}-`) && metric.growing >= 5 && metric.fading >= 5),
+        `${row.id}: no registered distinct painted ${name} ink during the sweep`);
     }
   } finally { await ctx.close(); }
 }
