@@ -12,15 +12,15 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: 4d626c3c5cd2c6763b86383745fc3ae4e3b3f868
+          ref: 4367af2ea24797ce3a39c9e732c10d160ebb7083
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24.24.0'
       - name: Prove exact candidate
         run: |
-          test "$(git rev-parse HEAD)" = 4d626c3c5cd2c6763b86383745fc3ae4e3b3f868
-          test "$(git rev-parse HEAD^{tree})" = 3fe453e308dae0f50aeaa69bb89361e10292fcf1
+          test "$(git rev-parse HEAD)" = 4367af2ea24797ce3a39c9e732c10d160ebb7083
+          test "$(git rev-parse HEAD^{tree})" = 3ab33c2f5a088913652c442c8341244489bf6f86
           git diff --exit-code HEAD
       - run: npm ci
       - name: Lint
