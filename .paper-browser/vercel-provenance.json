@@ -1,0 +1,14 @@
+{
+  "candidate": "668392700515de7abf4ef4ec43f3d7f13ea4b93b",
+  "sourceTree": "7b31e0ebf5a7c07e7cd998406037ce2929d3ac30",
+  "mergedCommit": "53e786ba1125a72cac1ec78ec3f08d17ffb43c6f",
+  "gitAncestryVerified": true,
+  "gitTreeVerified": true,
+  "alias": "programming-concept-visualizer.vercel.app",
+  "deploymentId": "dpl_7ByMzW3A3Qsx7B1tGmURSStxfUYo",
+  "state": "READY",
+  "target": "production",
+  "deploymentHost": "programming-concept-visualizer-5yysjxkvh.vercel.app",
+  "commit": "53e786ba1125a72cac1ec78ec3f08d17ffb43c6f",
+  "observedAt": "2026-12-15T15:11:49.161Z"
+}
