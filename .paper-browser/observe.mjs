@@ -721,6 +721,7 @@ async function motionEntry(row, { id, url, trigger = 'direct', target = null }) 
   let stage = 'setup';
   let sourceCycle = null;
   let triggerWall = null;
+  let switchSource = null;
   const entryURL = app(trigger === 'lesson-link' ? '/languages/python?concept=variables' : url);
   try {
     await installMotionWitness(context);
@@ -737,6 +738,9 @@ async function motionEntry(row, { id, url, trigger = 'direct', target = null }) 
           proof.preposition.specimen.y + proof.preposition.specimen.height <= 1040, 'visual specimen has to fit in the browser before entering Calligraphy');
         if (canvasTarget) proof.chartBefore = await chartText(specimen, 'corporate');
       }
+      const source = await snapshot(page, `${id}-before-switch`);
+      switchSource = png(source.bytes);
+      proof.switchSource = {file: source.file, hash: source.hash};
     } else if (trigger === 'lesson-link') {
       await ready(page, '/', 'calligraphy', proof);
       await page.waitForFunction(() => window.__paperMotionWitness?.cycles[0]?.end);
@@ -821,23 +825,30 @@ async function motionEntry(row, { id, url, trigger = 'direct', target = null }) 
       }
       return decoded.get(frame);
     };
-    // A delivered compositor frame can still contain the old Light palette.
-    // Verify the new palette at fixed non-text Home background points, without
-    // considering whether the reading glyphs are visible when selecting a phase.
-    const paperPoints = [[.045,.08], [.04,.44], [.075,.62], [.39,.035], [.65,.035], [.55,.103]];
-    const sameHomePaper = frame => {
-      if (id !== 'home-switch') return true;
+    // CDP can hand over a previous-theme raster after the DOM already changed.
+    // Require independent non-text background landmarks to distinguish it.
+    const homePoints = [[.045,.08],[.04,.44],[.075,.62],[.39,.035],[.65,.035],[.55,.103]];
+    const lessonPoints = [[.19,.14],[.19,.51],[.19,.85],[.92,.50],[.92,.66],[.92,.86],[.40,.018],[.63,.018]];
+    const paperPoints = url === '/' ? homePoints : lessonPoints;
+    const rgbAt = (raster, [x,y]) => raster.pixel(Math.floor(raster.width * x), Math.floor(raster.height * y));
+    const distance = (first, second) => Math.max(...first.map((channel, index) => Math.abs(channel - second[index])));
+    const landmarks = switchSource ? paperPoints.map(point => ({
+      point, source: rgbAt(switchSource, point), settled: rgbAt(settledMetrics, point),
+    })).filter(patch => distance(patch.source, patch.settled) >= 24) : [];
+    proof.paletteLandmarks = landmarks;
+    if (switchSource) acquire(landmarks.length >= 3, `${id}: could not register three source-distinguishing background landmarks`);
+    const samePaper = frame => {
+      if (!switchSource) return true;
       const raster = decode(frame);
-      const matches = paperPoints.filter(([x, y]) => {
-        const actual = raster.pixel(Math.floor(raster.width * x), Math.floor(raster.height * y));
-        const expected = settledMetrics.pixel(Math.floor(settledMetrics.width * x), Math.floor(settledMetrics.height * y));
-        return actual.every((channel, index) => Math.abs(channel - expected[index]) <= 16);
-      });
-      return matches.length >= 4;
+      return landmarks.filter(({point, source, settled}) => {
+        const actual = rgbAt(raster, point);
+        return distance(actual, settled) <= 16 && distance(actual, settled) + 6 < distance(actual, source);
+      }).length >= Math.ceil(landmarks.length * .65);
     };
+    const registeredCast = {frames: cast.frames.filter(frame => frame.wall >= start - 34 && frame.wall <= end && samePaper(frame))};
+    proof.paletteFrameTimes = registeredCast.frames.map(frame => Math.round(frame.wall - start));
     const phaseFrame = (goal, lower, upper) => {
-      const candidates = cast.frames.filter(frame => frame.wall >= lower && frame.wall <= upper && sameHomePaper(frame));
-      return nearestFrame(candidates, goal, lower, upper);
+      return nearestFrame(registeredCast.frames, goal, lower, upper);
     };
     const early = phaseFrame(firstSample + 90, firstSample - 34, Math.min(end, firstSample + 230));
     const mid = phaseFrame(firstSample + 410, firstSample + 250, Math.min(end, firstSample + 700));
@@ -845,7 +856,7 @@ async function motionEntry(row, { id, url, trigger = 'direct', target = null }) 
     if (mid) proof.mid = await saveCastFrame(mid, `${id}-mid`, start);
     proof.regions = {};
     for (const part of brushParts) {
-      const assessed = contoursByGeometry(frames, part).map(track => contourRaster(track, cast, settledMetrics, end, decode));
+      const assessed = contoursByGeometry(frames, part).map(track => contourRaster(track, registeredCast, settledMetrics, end, decode));
       if (!assessed.length) continue;
       const rank = ({ result }) => Math.min(result.earlyToMidOnLine ?? -1, result.midToSettledOnLine ?? -1, result.newlyPaintedOnLine ?? -1);
       assessed.sort((a, b) => rank(b) - rank(a) || b.result.progression.length - a.result.progression.length);
@@ -1068,6 +1079,100 @@ async function focusDuringBrush(proof) {
   }
 }
 
+async function leanLinkedLesson(proof) {
+  const context = await contextFor('calligraphy', { viewport: { width: 1440, height: 1040 }, reducedMotion: 'no-preference' },
+    { 'pcv:seasonal:mode': 'off' });
+  const url = app('/languages/python?concept=variables');
+  let page;
+  try {
+    await context.addInitScript(() => {
+      const cycles = [];
+      const longTasks = [];
+      const listeners = new Set();
+      let active;
+      const now = () => performance.timeOrigin + performance.now();
+      const tick = cycle => {
+        if (cycle !== active || cycle.frames.length >= 150) return;
+        cycle.frames.push(now());
+        requestAnimationFrame(() => tick(cycle));
+      };
+      const longTaskSupported = PerformanceObserver.supportedEntryTypes.includes('longtask');
+      if (longTaskSupported) new PerformanceObserver(list => {
+        for (const entry of list.getEntries()) longTasks.push({ wall: performance.timeOrigin + entry.startTime, duration: entry.duration });
+      }).observe({ type: 'longtask', buffered: true });
+      new MutationObserver(records => {
+        const edges = records.filter(record => record.target === document.documentElement);
+        for (let index = 0; index < edges.length; index++) {
+          const from = edges[index].oldValue;
+          const to = index + 1 < edges.length ? edges[index + 1].oldValue : document.documentElement.getAttribute('data-writing');
+          if ((from === null) === (to === null)) continue;
+          if (to !== null && !active) {
+            active = { id: cycles.length + 1, document: performance.timeOrigin, url: location.href, start: now(), frames: [] };
+            cycles.push(active);
+            const cycle = active;
+            requestAnimationFrame(() => tick(cycle));
+          } else if (to === null && active) {
+            const completed = active;
+            completed.end = now();
+            active = undefined;
+            for (const listener of listeners) listener(completed);
+          }
+        }
+      }).observe(document, { subtree: true, attributes: true, attributeOldValue: true, attributeFilter: ['data-writing'] });
+      const settle = ({ source, href, triggerWall }) => {
+        const matches = cycle => cycle.end && cycle.start >= triggerWall && cycle.url === href &&
+          (!source || cycle.document !== source.document || cycle.id > source.floor);
+        if (cycles.some(matches)) return Promise.resolve(true);
+        return new Promise(resolve => {
+          const finish = result => {
+            clearTimeout(timer);
+            listeners.delete(listener);
+            resolve(result);
+          };
+          const listener = cycle => { if (matches(cycle)) finish(true); };
+          const timer = setTimeout(() => finish(false), 6500);
+          listeners.add(listener);
+        });
+      };
+      window.__paperLean = { document: performance.timeOrigin, cycles, longTasks, longTaskSupported, now, settle };
+    });
+    page = await context.newPage();
+    captureErrors(page, proof);
+    await ready(page, '/', 'calligraphy', proof);
+    acquire(await page.evaluate(href => window.__paperLean.settle({ href, triggerWall: 0 }), app('/')),
+      'Lean observer did not see the completed source Home cycle');
+    const entry = await page.evaluate(href => {
+      const witness = window.__paperLean;
+      return { href, source: { document: witness.document, floor: witness.cycles.at(-1).id }, triggerWall: witness.now() };
+    }, url);
+    proof.trigger = entry;
+    await Promise.all([
+      page.waitForURL(url),
+      page.getByRole('link', { name: 'Start: Track a variable', exact: true }).click(),
+    ]);
+    const ended = await page.evaluate(details => window.__paperLean.settle(details), entry);
+    const witness = await page.evaluate(() => {
+      const current = window.__paperLean;
+      return { document: current.document, cycles: current.cycles, longTasks: current.longTasks,
+        longTaskSupported: current.longTaskSupported, now: current.now(), active: document.documentElement.hasAttribute('data-writing'),
+        url: location.href, paint: performance.getEntriesByType('paint').map(({ name, startTime }) => ({ name, startTime })) };
+    });
+    proof.witness = witness;
+    const cycles = witness.cycles.filter(cycle => cycle.url === url && cycle.start >= entry.triggerWall &&
+      (cycle.document !== entry.source.document || cycle.id > entry.source.floor));
+    assert.equal(cycles.length, 1, 'Lean observer must see exactly one destination entrance');
+    const [cycle] = cycles;
+    if (!ended && witness.active && witness.now - cycle.start > 1400) {
+      assert.fail('Lean destination writing marker remained active beyond 1400 ms');
+    }
+    acquire(ended && Number.isFinite(cycle.end), 'Lean observer could not acquire a complete destination marker cycle');
+    proof.lifecycle = { document: cycle.document, start: cycle.start, end: cycle.end, duration: cycle.end - cycle.start,
+      frameGaps: cycle.frames.slice(1).map((frame, index) => Math.round(frame - cycle.frames[index])) };
+    assert.ok(proof.lifecycle.duration <= 1400, `Lean destination writing marker stayed active ${proof.lifecycle.duration} ms`);
+    assert.deepEqual(proof.errors, []);
+  } finally { await context.close(); }
+}
+
 async function brushCase(row) {
   const flat = process.env.PAPER_FLAT_SCENARIO ?? 'flowchart';
   assert.ok(['flowchart', 'heading'].includes(flat));
@@ -1085,6 +1190,15 @@ async function brushCase(row) {
       ]),
     ];
   row.verdicts = [];
+  if (mode !== 'flat-mutation') {
+    row['home-lesson-lean'] = {};
+    try {
+      await leanLinkedLesson(row['home-lesson-lean']);
+      row.verdicts.push({ id: 'home-lesson-lean', status: 'passed' });
+    } catch (error) {
+      row.verdicts.push({ id: 'home-lesson-lean', status: 'failed', failureKind: failureKind(error), error: error.message });
+    }
+  }
   for (const item of cases) {
     try {
       const evidence = await motionEntry(row, item);
