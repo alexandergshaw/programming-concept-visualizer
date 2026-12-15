@@ -10,7 +10,7 @@ const initialPaintWindow = 800;
 const maxFrameAge = 50;
 const stages = [
   ['shell', 'header, .MuiAppBar-root, .js-sidebar, aside', 3, 0],
-  ['surface', '[data-paper-surface], [data-seasonal-shelf], .MuiPaper-root, [data-visual-scene]', 12, 55],
+  ['surface', '[data-paper-surface], .MuiPaper-root, [data-visual-scene]', 12, 55],
   ['field', 'input:not([type="radio"]), button, textarea, [role="button"]:not([data-paper-surface])', 9, 109],
   ['canvas', 'canvas:not([data-season])', 3, 155],
 ] as const;

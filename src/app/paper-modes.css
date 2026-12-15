@@ -57,7 +57,7 @@ html[data-theme='parchment'] {
 
 :is(html[data-theme='calligraphy'], html[data-theme='parchment']) :where(
   body, .MuiPaper-root, .MuiPopover-paper, .MuiDialog-paper, .MuiCard-root,
-  [data-seasonal-shelf], [data-instruction], [data-visual-scene], pre, textarea,
+  [data-paper-surface], [data-instruction], [data-visual-scene], pre, textarea,
   [data-ink-code], .js-content, div:has(> .MuiContainer-root[data-seasonal-content])
 ) {
   background-image: var(--sheet-grain) !important;
