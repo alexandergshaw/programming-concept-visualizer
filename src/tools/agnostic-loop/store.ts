@@ -4,7 +4,7 @@ import path from 'node:path';
 import { validateState } from './validation';
 import { applyEvent, createState } from './engine';
 import { captureCandidate } from './candidate';
-import { captureTestingRevision } from './testing-phase';
+import { captureTestingRevision, isTestingObservationKind } from './testing-phase';
 import { canonical, digest } from './json';
 import { contained, safeFile } from './paths';
 import type { Context, Envelope, LoopState } from './types';
@@ -68,9 +68,9 @@ export class LoopStore {
     try { state = validateState(JSON.parse(await readFile(path.join(this.directory, 'state.json'), 'utf8'))); }
     catch { throw new Error('Invalid or missing store snapshot; restore a verified snapshot before continuing'); }
     for (const artifact of Object.values(state.artifacts)) {
-      await this.verifiedBlob(path.join(this.directory, 'blobs', artifact.hash), artifact.hash);
-      if(state.activities[artifact.activity]?.kind==='testing-observation'){
-        const observation=JSON.parse((await this.verifiedBlob(path.join(this.directory,'blobs',artifact.hash),artifact.hash)).toString('utf8'));
+      const bytes = await this.verifiedBlob(path.join(this.directory, 'blobs', artifact.hash), artifact.hash);
+      if(isTestingObservationKind(state.activities[artifact.activity]?.kind)){
+        const observation=JSON.parse(bytes.toString('utf8'));
         for(const attachment of observation.attachments)await this.verifiedBlob(path.join(this.directory,'blobs',attachment.hash),attachment.hash);
       }
     }
@@ -100,7 +100,7 @@ export class LoopStore {
         if (hash === a.hash) {
           artifacts[id] = { id: a.id, activity: a.activity, version: a.version, hash, path: a.path, author: a.author, inputs: a.inputs };
           if(state.activities[a.activity]?.kind==='testing-phase')testingReports[id]=JSON.parse((await this.verifiedBlob(path.join(this.directory,'blobs',a.hash),a.hash)).toString('utf8'));
-          if(state.activities[a.activity]?.kind==='testing-observation'){
+          if(isTestingObservationKind(state.activities[a.activity]?.kind)){
             const observation=JSON.parse((await this.verifiedBlob(path.join(this.directory,'blobs',a.hash),a.hash)).toString('utf8'));
             if(await Promise.all(observation.attachments.map(async(attachment:{path:string;hash:string})=>digest(await readFile(await safeFile(state.policy.workspace,attachment.path)))===attachment.hash)).then(values=>values.every(Boolean)))testingObservations[id]=observation;
           }

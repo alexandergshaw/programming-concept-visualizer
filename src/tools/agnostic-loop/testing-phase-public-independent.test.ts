@@ -17,7 +17,7 @@ afterEach(async () => {
   }
 });
 
-async function fixture(options: {livePending?: boolean; human?: boolean; humanEnvironment?: 'live' | 'mock'; beforeTesting?: '' | 'dirty' | 'untracked'} = {}) {
+async function fixture(options: {livePending?: boolean; behaviorRequired?: boolean; human?: boolean; humanEnvironment?: 'live' | 'mock'; beforeTesting?: '' | 'dirty' | 'untracked'} = {}) {
   const root = await mkdtemp(path.join(os.tmpdir(), 'testing-phase-independent-')); roots.push(root);
   const project = path.join(root, 'project');
   await mkdir(path.join(project, 'src/tools/backlog'), {recursive:true});
@@ -154,4 +154,106 @@ describe('independent real testing-phase entry points', () => {
     const result = f.testing('post-deploy'); expect(result.status, result.stdout + result.stderr).toBe(2);
     expect(result.stdout).toMatch(/synthetic|substitute/i);
   }, 120000);
+// Append inside the existing describe block in testing-phase-public-independent.test.ts.
+it('closes the production case after both pre-release reviews without revising its report', async () => {
+  const f = await fixture({ livePending: true, behaviorRequired: true });
+  const source = 'artifacts/testing.json';
+  const review = async (activity: string, artifact: { id: string; hash: string }, checker: string, clean: boolean) => {
+    await f.start(checker, activity, 'checker', worker(checker));
+    await f.event('review.record', {
+      assignment: checker, artifact: artifact.id, hash: artifact.hash, verdict: clean ? 'clean' : 'defective',
+      findings: clean ? [] : [{ severity: 'P2', mechanism: 'Research case lacks its rationale', classification: 'new', need: 'design' }],
+    });
+  };
+  const publish = async (assignment: string, id: string, filename: string, body: unknown, finish = true) => {
+    await writeFile(path.join(f.project, filename), JSON.stringify(body));
+    const imported = f.cli('src/tools/agnostic-loop/testing-phase-public-fixture.ts', ['import', JSON.stringify({ directory: f.store.directory, assignment, id, filename })]);
+    expect(imported.status, imported.stdout + imported.stderr).toBe(0);
+    if (finish) await f.event('assignment.finish', { assignment });
+    return JSON.parse(imported.stdout) as { id: string; hash: string };
+  };
+
+  await f.event('activity.create', { id: 'prerelease', item: 'feature', kind: 'testing-phase', requirements: ['works', 'live-only'], dependencies: [] });
+  const first = structuredClone(f.report);
+  first.cases[0].rationale = '';
+  first.worker = worker('first-report-worker');
+  await f.start('first-report-writer', 'prerelease', 'verifier', first.worker, [source], ['first-report']);
+  const firstArtifact = await publish('first-report-writer', 'first-report', source, first);
+  await review('prerelease', firstArtifact, 'first-report-reviewer', false);
+  await f.event('assignment.finish', { assignment: 'first-report-reviewer' });
+  await f.start('revised-report-writer', 'prerelease', 'verifier', f.report.worker, [source], ['revised-report']);
+  const accepted = await publish('revised-report-writer', 'revised-report', source, f.report);
+  await review('prerelease', accepted, 'second-report-reviewer', true);
+  await f.event('assignment.finish', { assignment: 'second-report-reviewer' });
+  const recorded = await f.store.load();
+  const acceptedBytes = await readFile(path.join(f.project, source));
+  expect(recorded.items.feature.requiredGates).toEqual(['behavior']);
+  expect(recorded.evidence[f.executed.id]).toMatchObject({ gate: 'behavior', exitCode: 0 });
+  expect(recorded.activities.prerelease.reviews.map(entry => entry.verdict)).toEqual(['defective', 'clean']);
+  const pre = f.testing('pre-release');
+  expect(pre.status, pre.stdout + pre.stderr).toBe(0);
+  expect(JSON.parse(pre.stdout)).toMatchObject({ complete: true, productionComplete: false, items: [{ postDeployPending: ['production-only'] }] });
+  expect(f.testing('post-deploy').status).toBe(2);
+
+  const deploymentKind = 'testing-deployment-observation';
+  const observationPath = 'artifacts/browser.json', attachmentPath = 'artifacts/production-example.txt';
+  const observer = worker('production-observer');
+  const { createHash } = await import('node:crypto');
+  const fixtureBytes = Buffer.from('CONTRACT FIXTURE for a separately observed production case');
+  await writeFile(path.join(f.project, attachmentPath), fixtureBytes);
+  await f.event('activity.create', { id: 'production', item: 'feature', kind: deploymentKind, requirements: ['live-only'], dependencies: ['prerelease'] });
+  await f.event('assignment.start', {
+    id: 'production-writer', item: 'feature', activity: 'production', role: 'verifier', worker: observer,
+    inputs: { [accepted.id]: accepted.hash }, writePaths: [observationPath], affectedPaths: [observationPath],
+    resources: [], allowedActions: ['read', 'write', 'review', 'run', 'import'], deadline: Date.now() + 120000, deliverables: ['production-proof'],
+  });
+  const proof = await publish('production-writer', 'production-proof', observationPath, {
+    schemaVersion: 1, item: 'feature', candidate: f.report.candidate, revision: f.report.revision,
+    observer, environment: 'live', status: 'passed', observedAt: Date.now(),
+    provenance: { kind: 'browser', target: 'https://example.invalid/production-contract-fixture', method: 'Fixture exercising attachment and operator review mechanics' },
+    attachments: [{ path: attachmentPath, hash: createHash('sha256').update(fixtureBytes).digest('hex') }],
+    postDeployFor: { report: accepted.id, hash: accepted.hash, cases: ['production-only'] },
+  });
+  await review('production', proof, 'production-checker', true);
+  expect(f.testing('post-deploy').status).toBe(2);
+  await f.event('assignment.finish', { assignment: 'production-checker' });
+  const after = f.testing('post-deploy');
+  expect(after.status, after.stdout + after.stderr).toBe(0);
+  expect(JSON.parse(after.stdout)).toMatchObject({
+    complete: true, productionComplete: true,
+    items: [{ postDeployPending: [], observedProductionRequirements: ['live-only'] }],
+  });
+
+  const verificationPath = 'artifacts/verification.json';
+  const verifier = worker('verification-after-production');
+  await f.event('activity.create', {
+    id: 'verification-after-production', item: 'feature', kind: 'verification-report',
+    requirements: ['works', 'live-only'], dependencies: ['production'],
+  });
+  await f.start('verification-writer', 'verification-after-production', 'verifier', verifier, [verificationPath], ['missing-normal-evidence', 'bound-verification']);
+  const verification = { candidate: f.report.candidate, worker: verifier, criteria: { works: [f.executed.id], 'live-only': [] }, limitations: [] };
+  const invalid = { ...verification, criteria: { works: [], 'live-only': [] } };
+  const invalidArtifact = await publish('verification-writer', 'missing-normal-evidence', verificationPath, invalid, false);
+  await expect(f.event('verification.record', {
+    assignment: 'verification-writer', artifact: invalidArtifact.id, report: invalid,
+  })).rejects.toThrow(/criterion evidence mapping incomplete|gate coverage missing/);
+  const verified = await publish('verification-writer', 'bound-verification', verificationPath, verification, false);
+  await f.event('verification.record', { assignment: 'verification-writer', artifact: verified.id, report: verification });
+  await f.event('assignment.finish', { assignment: 'verification-writer' });
+  await review('verification-after-production', verified, 'verification-checker', true);
+  await f.event('assignment.finish', { assignment: 'verification-checker' });
+
+  const completed = await f.store.load();
+  expect(completed.verificationReports[verified.id]).toEqual(verification);
+  expect(completed.artifacts[verified.id].acceptedHash).toBe(verified.hash);
+  expect(completed.activities.prerelease).toEqual(recorded.activities.prerelease);
+  expect(completed.artifacts[accepted.id]).toEqual(recorded.artifacts[accepted.id]);
+  expect(await readFile(path.join(f.project, source))).toEqual(acceptedBytes);
+  await writeFile(path.join(f.project, attachmentPath), 'changed mutable attachment');
+  expect(f.testing('post-deploy').status).toBe(2);
+  const stillPre = f.testing('pre-release');
+  expect(stillPre.status).toBe(0);
+  expect(JSON.parse(stillPre.stdout).productionComplete).toBe(false);
+}, 120000);
+
 });

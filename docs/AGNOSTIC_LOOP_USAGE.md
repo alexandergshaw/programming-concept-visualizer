@@ -247,6 +247,33 @@ the final production completion claim remain blocked until genuine live evidence
 passes. This distinction permits deployment without silently discarding live
 verification. The normal delivery wrapper requires the testing state/items;
 ancestry alone is insufficient.
+
+After deployment, keep that accepted report and its review history intact. Before
+advancing the item to local `shipped`, use a `testing-deployment-observation`
+activity whose dependency is the testing-report activity. Give the production
+activity the criteria for the cases it covers. A single observation can cover
+several pending cases. Separate activities of this kind need disjoint criteria.
+
+Admit an implementation-independent `verifier` with the accepted testing report
+as an assignment input (`inputs` maps the report ID to its exact hash). Import a
+`TestingDeploymentObservation` into a separate file using `import`. Use the
+normal `TestingObservation` fields plus `postDeployFor`, an object with the
+accepted `report` ID, its `hash`, and the `cases` array of pending post-deploy
+case IDs. Set `environment` to `live` and `status` to `passed` only for real
+successful production checks. Retain hashed source attachments. Finish the
+verifier, admit a separate checker, record the clean review of those observation
+bytes, and finish the checker. Run `testing:check --phase post-deploy` to confirm
+that every planned case is resolved. A failed, unreviewed or stale observation
+leaves its cases pending. These records preserve the attested provenance and
+attachment integrity. The reviewer checks the actual target and deployment.
+
+For a store started with older loop tools, the reviewed tools can run from a
+separate checkout. Keep the tested workspace, Git revision, runtime, loader
+flags, environment and admitted gate executables pinned. Run the reviewed
+entrypoint with the tested workspace as its working directory. Using a separate
+checkout preserves the candidate and its original report. The workflow does not
+reopen items that have already reached local `shipped`.
+
 The release command additionally binds the real checkout and exact commit. Its
 tested tracked files must equal that clean commit, and candidate-included source
 files must be tracked. Exclude generated artifacts through the admitted policy;
