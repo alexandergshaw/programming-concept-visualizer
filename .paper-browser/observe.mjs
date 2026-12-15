@@ -301,19 +301,15 @@ function patchMetrics(first, second, box) {
   return { count, changed, definiteInkDelta, inkBefore: inkBefore.length, inkAfter: inkAfter.length };
 }
 
-const targets = {
-  shell: 'header, .MuiAppBar-root, aside, [data-seasonal-shelf]',
-  heading: 'h1, main h2',
-  reading: '[data-instruction], main p, .js-content-inner p, [data-seasonal-content] h6, [data-seasonal-content] p',
-  surface: '[data-visual-scene], [data-instruction], main pre, .MuiPaper-root',
-  control: 'main button, .MuiOutlinedInput-notchedOutline, .js-content-inner button',
-  diagram: 'main svg[role="img"], .js-content-inner svg[role="img"], [data-visual-scene] svg, .js-content-inner svg:not(.MuiSvgIcon-root)',
-  svgMark: '[data-brush-line]',
-  canvas: 'main canvas:not([data-season]), .js-content-inner canvas:not([data-season])',
+const brushParts = ['shell', 'heading', 'reading', 'surface', 'field', 'canvas', 'diagram'];
+const textTargets = {
+  heading: 'h1, main h2, main h3',
+  reading: '[data-instruction] p, main p, .js-content-inner p, [data-seasonal-content] h6, [data-seasonal-content] p',
+  data: '[aria-label="Current step"] p, pre code, .js-content-inner table td, [data-visual-scene] code',
 };
 
 async function installMotionWitness(context) {
-  await context.addInitScript(selectors => {
+  await context.addInitScript(({ brushParts, textTargets }) => {
     const cycles = [];
     let active;
     const wallTime = () => performance.timeOrigin + performance.now();
@@ -321,26 +317,89 @@ async function installMotionWitness(context) {
       const { left, top, right, bottom, width, height } = node.getBoundingClientRect();
       return { left, top, right, bottom, width, height };
     };
-    const sample = () => {
-      const result = {};
-      for (const [key, selector] of Object.entries(selectors)) {
-        let visibleCandidate;
-        for (const node of document.querySelectorAll(selector)) {
-          const rect = box(node);
-          if (rect.width < 2 || rect.height < 2 || rect.left >= innerWidth || rect.right < 0 || rect.bottom < 0 || rect.top >= innerHeight) continue;
-          const style = getComputedStyle(node);
-          if (style.visibility === 'hidden' || style.display === 'none') continue;
-          const value = { rect, tag: node.tagName, text: (node.getAttribute('aria-label') ?? node.textContent ?? '').trim().slice(0, 90),
-            mask: style.maskPosition, maskImage: style.maskImage, animation: style.animationName, opacity: style.opacity,
-            dash: style.strokeDashoffset, fg: style.color, font: style.fontFamily, pointer: style.pointerEvents };
-          visibleCandidate ??= value;
-          if (style.animationName !== 'none') { visibleCandidate = value; break; }
-        }
-        if (visibleCandidate) result[key] = visibleCandidate;
-      }
-      return { wall: wallTime(), scroll: [scrollX, scrollY], targets: result,
-        active: document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.tagName };
+    const visibleBox = rect => rect.width >= 1 && rect.height >= 1 && rect.right > 0 && rect.left < innerWidth && rect.bottom > 0 && rect.top < innerHeight;
+    const round = n => Math.round(n * 10) / 10;
+    const shape = node => node && ['tagName', 'd', 'points', 'x1', 'x2', 'y1', 'y2', 'cx', 'cy', 'r', 'width', 'height']
+      .map(key => key === 'tagName' ? node.tagName : node.getAttribute(key)).join('|');
+    const points = node => {
+      const length = node.getTotalLength();
+      const matrix = node.getScreenCTM();
+      if (!matrix) return [];
+      return Array.from({ length: 15 }, (_, index) => {
+        const point = node.getPointAtLength(length * (index + .5) / 15);
+        const pixel = new DOMPoint(point.x, point.y).matrixTransform(matrix);
+        return [round(pixel.x), round(pixel.y)];
+      }).filter(([x, y]) => x >= 2 && y >= 2 && x < innerWidth - 2 && y < innerHeight - 2);
     };
+    const rectForPoints = points => ({
+      left: Math.min(...points.map(pair => pair[0])) - 3, top: Math.min(...points.map(pair => pair[1])) - 3,
+      right: Math.max(...points.map(pair => pair[0])) + 3, bottom: Math.max(...points.map(pair => pair[1])) + 3,
+    });
+    const brush = part => {
+      const selector = part === 'diagram' ? 'svg [data-brush-line="diagram"]' : `svg[data-paper-entrance] path[data-brush-line="${part}"]`;
+      return [...document.querySelectorAll(selector)].slice(0, 4).flatMap(node => {
+        const st = getComputedStyle(node);
+        const pixels = points(node);
+        if (pixels.length < 4) return [];
+        const original = part === 'diagram' ? node.previousElementSibling : null;
+        const style = original && getComputedStyle(original);
+        return [{ rect: rectForPoints(pixels), pixels, shape: shape(node),
+          animation: st.animationName, delay: st.animationDelay, dash: Number.parseFloat(st.strokeDashoffset),
+          opacity: Number(st.opacity), stroke: st.stroke, ariaHidden: (node.closest('[aria-hidden]')?.getAttribute('aria-hidden') === 'true'),
+          focusable: node.getAttribute('focusable') ?? node.closest('[focusable]')?.getAttribute('focusable'), pointer: st.pointerEvents,
+          original: original && { shape: shape(original), mask: style.maskImage, animation: style.animationName,
+            stroke: style.stroke, opacity: Number(style.opacity), visibility: style.visibility } }];
+      });
+    };
+    const textProbe = selector => {
+      for (const node of document.querySelectorAll(selector)) {
+        const bounds = box(node);
+        if (!visibleBox(bounds) || bounds.top < 0) continue;
+        const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+        for (let leaf = walker.nextNode(); leaf; leaf = walker.nextNode()) {
+          const start = leaf.data.search(/\S/);
+          if (start < 0 || !leaf.parentElement || leaf.parentElement.closest('[aria-hidden="true"]')) continue;
+          const range = document.createRange();
+          range.setStart(leaf, start);
+          range.setEnd(leaf, Math.min(start + 40, leaf.length));
+          const glyphs = range.getClientRects()[0];
+          if (!glyphs || !visibleBox(glyphs) || glyphs.bottom >= innerHeight - 2 || glyphs.width < 20) continue;
+          const pixelRect = { left: glyphs.left, top: glyphs.top, right: glyphs.right, bottom: glyphs.bottom };
+          const style = getComputedStyle(leaf.parentElement);
+          const ancestors = [];
+          for (let el = leaf.parentElement; el; el = el.parentElement) {
+            const css = getComputedStyle(el);
+            ancestors.push({ name: el.tagName, background: css.backgroundColor, opacity: Number(css.opacity),
+              visibility: css.visibility, display: css.display, mask: css.maskImage, backgroundImage: css.backgroundImage });
+          }
+          return { text: leaf.data.trim().slice(0, 40), pixelRect, foreground: style.color, font: style.fontFamily,
+            fontSize: style.fontSize, fontWeight: style.fontWeight, ancestors };
+        }
+      }
+      return null;
+    };
+    const activeWitness = () => {
+      const el = document.activeElement;
+      if (!el || el === document.body) return null;
+      const rect = box(el);
+      const hit = el.contains(document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2));
+      const style = getComputedStyle(el);
+      return { name: el.getAttribute('aria-label') ?? el.textContent.trim().slice(0, 80), rect, hit,
+        focusVisible: el.matches(':focus-visible'), outline: [style.outlineStyle, style.outlineWidth, style.outlineColor],
+        background: style.backgroundColor, border: style.borderColor, shadow: style.boxShadow, mask: style.maskImage,
+        opacity: Number(style.opacity), visible: style.visibility === 'visible' };
+    };
+    const stableValues = () => {
+      const selectors = ['[aria-label="Python code"]', '[aria-label="Current step"]', '.js-content-inner table', '[data-visual-scene] output'];
+      return Object.fromEntries(selectors.flatMap(selector => {
+        const el = document.querySelector(selector);
+        return el ? [[selector, el.textContent.slice(0, 1600)]] : [];
+      }));
+    };
+    const sample = () => ({ wall: wallTime(), scroll: [scrollX, scrollY],
+      brushes: Object.fromEntries(brushParts.map(part => [part, brush(part)])),
+      texts: Object.fromEntries(Object.entries(textTargets).map(([key, selector]) => [key, textProbe(selector)])),
+      focus: activeWitness(), values: stableValues(), overlay: Boolean(document.querySelector('svg[data-paper-entrance]')) });
     const record = () => {
       if (!active) return;
       if (active.frames.length < 140) active.frames.push(sample());
@@ -360,7 +419,7 @@ async function installMotionWitness(context) {
     };
     new MutationObserver(sync).observe(document, { subtree: true, attributes: true, attributeFilter: ['data-writing'] });
     window.__paperMotionWitness = { cycles, sample };
-  }, targets);
+  }, { brushParts, textTargets });
 }
 
 async function startScreencast(context, page) {
@@ -374,10 +433,86 @@ async function startScreencast(context, page) {
   return { frames, stop: () => cdp.send('Page.stopScreencast') };
 }
 
-function measuredChange(frameSeries, key) {
-  return [...new Set(frameSeries.map(frame => frame.targets[key]).filter(Boolean)
-    .filter(value => value.animation !== 'none')
-    .map(value => `${value.animation};${value.mask};${value.dash};${value.opacity}`))];
+async function installCanvasTextWitness(context) {
+  await context.addInitScript(() => {
+    const observed = new WeakMap();
+    const original = CanvasRenderingContext2D.prototype.fillText;
+    CanvasRenderingContext2D.prototype.fillText = function (...args) {
+      const result = Reflect.apply(original, this, args);
+      const canvas = this.canvas;
+      if (!(canvas instanceof HTMLCanvasElement) || canvas.hasAttribute('data-season')) return result;
+      const [value, x, y] = args;
+      const text = String(value);
+      const entries = observed.get(canvas) ?? [];
+      if (!observed.has(canvas)) observed.set(canvas, entries);
+      const numeric = /^[-−+\d.,\s]+$/.test(text) && /\d/.test(text);
+      entries.push({ text, x, y, font: this.font, fill: typeof this.fillStyle === 'string' ? this.fillStyle : 'non-solid',
+        numeric, axes: numeric ? ['0', '1', '8', '9', 'i', 'W'].map(glyph => this.measureText(glyph).width) : [],
+        theme: document.documentElement.dataset.theme });
+      if (entries.length > 1500) entries.splice(0, 300);
+      return result;
+    };
+    window.__paperChartText = canvas => observed.get(canvas) ?? [];
+  });
+}
+
+async function chartText(canvas, theme) {
+  const raw = await canvas.evaluate((node, expected) => window.__paperChartText?.(node).filter(entry => entry.theme === expected) ?? [], theme);
+  const stableUnique = new Map(raw.map(entry => [`${entry.text};${entry.font};${entry.x};${entry.y}`, entry]));
+  const entries = [...stableUnique.values()];
+  const numeric = entries.filter(entry => entry.numeric);
+  const validateWidth = entry => Math.max(...entry.axes) - Math.min(...entry.axes) <= .2;
+  const fixedNumeric = numeric.filter(entry => /mono|recursive/i.test(entry.font) && validateWidth(entry));
+  assert.ok(numeric.length > 4, 'Chart.js did not actually draw numeric ticks in this mode');
+  if (theme === 'calligraphy') {
+    assert.ok(fixedNumeric.length > 4, 'Calligraphy did not draw actual numeric ticks with measured fixed-width advances');
+    const badFonts = [...new Set(numeric.filter(entry => !validateWidth(entry) && !/monospace/i.test(entry.font)).map(entry => entry.font))];
+    assert.deepEqual(badFonts, [], 'Calligraphy Chart.js painted proportional numeric ticks');
+  }
+  return { labels: [...new Set(numeric.map(entry => entry.text))], fixedNumeric: fixedNumeric.length,
+    numericFonts: [...new Set(numeric.map(entry => entry.font))], entries: entries.slice(-90) };
+}
+
+function colorTokens(value) { return value.match(/[\d.]+/g)?.slice(0, 4).map(Number) ?? []; }
+
+function rasterTextWitness(bitmap, sample) {
+  const fg = colorTokens(sample.foreground);
+  // Composite solid layers in order. PNG samples include actual painted grain
+  // and gradients, which are checked separately from the CSS foreground.
+  const paper = sample.ancestors.toReversed().reduce((base, layer) => {
+    const rgba = colorTokens(layer.background);
+    if (rgba.length < 3) return base;
+    const alpha = rgba[3] ?? 1;
+    return base.map((value, i) => value * (1 - alpha) + rgba[i] * alpha);
+  }, [255, 255, 255]);
+  const rgbDistance = (a, b) => Math.max(...a.slice(0, 3).map((value, i) => Math.abs(value - b[i])));
+  const { left, top, right, bottom } = sample.pixelRect;
+  let ink = 0;
+  const shades = [];
+  for (let y = Math.max(0, Math.floor(top)); y < Math.min(bitmap.height, Math.ceil(bottom)); y++) {
+    for (let x = Math.max(0, Math.floor(left)); x < Math.min(bitmap.width, Math.ceil(right)); x++) {
+      const rgb = bitmap.pixel(x, y);
+      if (rgbDistance(rgb, fg) <= 32) ink++;
+      if (rgbDistance(rgb, paper) <= 22) shades.push(contrast(fg, rgb));
+    }
+  }
+  return { text: sample.text, ink, visiblePaperPixels: shades.length,
+    cssContrast: fg.length >= 3 ? contrast(fg, paper) : null,
+    lowestObservedPaperContrast: shades.length ? Math.min(...shades) : null };
+}
+
+function strokePixels(earlier, later, points) {
+  let changed = 0;
+  for (const [left, top] of points) {
+    let maximum = 0;
+    for (let y = Math.round(top) - 1; y <= Math.round(top) + 1; y++) for (let x = Math.round(left) - 1; x <= Math.round(left) + 1; x++) {
+      if (x < 0 || y < 0 || x >= Math.min(earlier.width, later.width) || y >= Math.min(earlier.height, later.height)) continue;
+      const a = earlier.pixel(x, y), b = later.pixel(x, y);
+      maximum = Math.max(maximum, ...a.map((value, index) => Math.abs(value - b[index])));
+    }
+    if (maximum >= 12) changed++;
+  }
+  return changed;
 }
 
 async function motionEntry(row, { id, url, trigger = 'direct', target = null }) {
@@ -387,11 +522,16 @@ async function motionEntry(row, { id, url, trigger = 'direct', target = null }) 
   const proof = row[id];
   try {
     await installMotionWitness(context);
+    if (target) await installCanvasTextWitness(context);
     const page = await context.newPage();
     captureErrors(page, proof);
     if (trigger === 'switch') {
       await ready(page, url, 'corporate', proof);
-      if (target) await page.locator(target).first().scrollIntoViewIfNeeded();
+      if (target) {
+        const chart = page.locator(target).first();
+        await chart.scrollIntoViewIfNeeded();
+        proof.chartBefore = await chartText(chart, 'corporate');
+      }
     } else if (trigger === 'lesson-link') {
       await ready(page, '/', 'calligraphy', proof);
       await page.waitForFunction(() => window.__paperMotionWitness?.cycles[0]?.end);
@@ -449,20 +589,53 @@ async function motionEntry(row, { id, url, trigger = 'direct', target = null }) 
     }
     proof.sampled = frames;
     proof.regions = {};
-    const categories = new Set([...Object.keys(finished.targets), ...frames.flatMap(frame => Object.keys(frame.targets))]);
-    for (const key of categories) {
-      const target = finished.targets[key] ?? frames.findLast(frame => frame.targets[key])?.targets[key];
-      const box = target.rect;
+    for (const part of brushParts) {
+      const history = frames.map(frame => frame.brushes[part]).filter(items => items.length > 0);
+      if (!history.length) continue;
+      const points = history[Math.floor(history.length / 2)][0];
+      const progression = history.flatMap(items => items.filter(item => item.shape === points.shape)
+        .map(item => ({ dash: item.dash, opacity: item.opacity, animation: item.animation, delay: item.delay })));
+      const original = history.flatMap(items => items.filter(item => item.shape === points.shape).map(item => item.original)).filter(Boolean);
       const deltas = early && mid ? {
-        earlyToMid: patchMetrics(saved.early, saved.mid, box),
-        earlyToSettled: patchMetrics(saved.early, settledMetrics, box),
-        midToSettled: patchMetrics(saved.mid, settledMetrics, box),
+        earlyToMid: patchMetrics(saved.early, saved.mid, points.rect),
+        midToSettled: patchMetrics(saved.mid, settledMetrics, points.rect),
+        earlyToMidOnLine: strokePixels(saved.early, saved.mid, points.pixels),
+        midToSettledOnLine: strokePixels(saved.mid, settledMetrics, points.pixels),
       } : {};
-      proof.regions[key] = { target, styleProgress: measuredChange(frames, key), ...deltas };
+      proof.regions[part] = { target: points, progression, original, ...deltas };
+    }
+    const nearestSample = frame => frames.reduce((a, b) => Math.abs(a.wall - frame.wall) < Math.abs(b.wall - frame.wall) ? a : b);
+    const phases = { ...(early ? { early: [nearestSample(early), saved.early] } : {}),
+      ...(mid ? { mid: [nearestSample(mid), saved.mid] } : {}), settled: [finished, settledMetrics] };
+    proof.readability = Object.fromEntries(Object.entries(phases).map(([phase, [sample, bitmap]]) => [phase,
+      Object.fromEntries(Object.entries(sample.texts).filter(([, text]) => text).map(([key, text]) => [key, rasterTextWitness(bitmap, text)]))]));
+    proof.values = { early: early && nearestSample(early).values, mid: mid && nearestSample(mid).values, settled: finished.values };
+    proof.finishedDecoration = { overlay: finished.overlay, contours: Object.values(finished.brushes).flat().length };
+    if (target) {
+      proof.chartAfter = await chartText(page.locator(target).first(), 'calligraphy');
+      const asData = values => values.map(value => Number(value.replaceAll(',', '').replace('−', '-'))).filter(Number.isFinite);
+      const endpoints = values => [Math.min(...values), Math.max(...values)];
+      assert.deepEqual(endpoints(asData(proof.chartAfter.labels)), endpoints(asData(proof.chartBefore.labels)),
+        'Canvas scale endpoints changed across the paper entrance');
     }
     assert.ok(end - start <= 1400, `${id}: writing marker stayed active ${end - start} ms`);
     assert.ok(early && mid, `${id}: compositor did not supply early and middle screenshots`);
     assert.ok(live.heading && live.buttons.length, `${id}: no readable heading or hit-tested control during entrance`);
+    assert.deepEqual(proof.finishedDecoration, { overlay: false, contours: 0 });
+    assert.deepEqual(proof.values.early, proof.values.settled, `${id}: live data changed before the decoration settled`);
+    assert.deepEqual(proof.values.mid, proof.values.settled, `${id}: live data changed midway through the decoration`);
+    for (const samples of frames) for (const text of Object.values(samples.texts).filter(Boolean)) {
+      assert.ok(text.ancestors.every(ancestor => ancestor.opacity >= .99 && ancestor.visibility === 'visible' && ancestor.mask === 'none'),
+        `${id}: live text has masking, fading or hidden ancestors`);
+    }
+    const textKeys = target ? Object.keys(proof.readability.mid) : ['heading', 'reading'];
+    assert.ok(textKeys.length > 0, `${id}: no visible text sample near the scene`);
+    for (const key of textKeys) for (const [phase, samples] of Object.entries(proof.readability)) {
+      const witness = samples[key];
+      assert.ok(witness?.ink >= 2, `${id}: ${phase} ${key} has no visible rasterized ink`);
+      assert.ok(witness.cssContrast >= 4.5 && witness.lowestObservedPaperContrast >= 4.5,
+        `${id}: ${phase} ${key} lacks 4.5:1 against its painted paper sample`);
+    }
     return proof;
   } finally { await context.close(); }
 }
@@ -471,9 +644,80 @@ function requirePaint(proof, keys) {
   for (const key of keys) {
     const record = proof.regions?.[key];
     assert.ok(record, `${key}: no actual viewport specimen`);
-    assert.ok(record.styleProgress.length >= 3, `${key}: no evolving computed brush or stroke style`);
-    assert.ok(record.earlyToMid.changed >= 4 && record.earlyToSettled.changed >= 4, `${key}: no painted early-to-middle-to-settled difference`);
+    assert.equal(record.target.pointer, 'none', `${key}: decorative mark can steal a pointer hit`);
+    assert.equal(record.target.ariaHidden, true, `${key}: decorative mark revealed to assistive technology`);
+    assert.equal(record.target.focusable, 'false', `${key}: decorative mark is focusable`);
+    const offsets = record.progression.filter(frame => frame.animation !== 'none').map(frame => frame.dash);
+    assert.ok(new Set(offsets).size >= 3 && Math.max(...offsets) - Math.min(...offsets) >= .2, `${key}: no actual evolving brush dash`);
+    assert.ok(record.earlyToMidOnLine >= 4 && record.midToSettledOnLine >= 4, `${key}: no actual early-to-middle-to-settled pixels on the brush line`);
+    if (key === 'diagram') {
+      assert.ok(record.original.length > 0 && record.original.every(item => item.shape === record.target.shape &&
+        item.mask === 'none' && item.animation === 'none' && item.opacity >= .99 && item.visibility === 'visible' && item.stroke !== 'none'),
+      'diagram: original mark did not stay painted and distinct from its aria-hidden clone');
+    }
   }
+}
+
+async function focusDuringBrush(proof) {
+  const context = await contextFor('calligraphy', {
+    viewport: { width: 1440, height: 1040 }, reducedMotion: 'no-preference',
+  }, { 'pcv:seasonal:mode': 'off' });
+  try {
+    await installMotionWitness(context);
+    const page = await context.newPage();
+    const response = await page.goto(app('/'), { waitUntil: 'domcontentloaded' });
+    assert.equal(response?.status(), 200);
+    await page.waitForFunction(() => document.documentElement.hasAttribute('data-writing'), undefined, { timeout: 6000 });
+    const focus = () => page.evaluate(() => {
+      const el = document.activeElement;
+      const { left, top, right, bottom, width, height } = el.getBoundingClientRect();
+      const css = getComputedStyle(el);
+      const surface = document.elementFromPoint(left + width / 2, top + height / 2);
+      return { label: el.getAttribute('aria-label') ?? el.textContent.trim().slice(0, 80), writing: document.documentElement.hasAttribute('data-writing'),
+        rect: { left, top, right, bottom, width, height }, hit: el.contains(surface), focusVisible: el.matches(':focus-visible'),
+        outline: { width: css.outlineWidth, color: css.outlineColor, style: css.outlineStyle, offset: css.outlineOffset },
+        shadow: css.boxShadow, border: css.borderColor, background: css.backgroundColor, mask: css.maskImage,
+        opacity: Number(css.opacity), visibility: css.visibility, scroll: [scrollX, scrollY], url: location.href };
+    });
+
+    proof.steps = [];
+    for (let i = 0; i < 9; i++) {
+      await page.keyboard.press('Tab');
+      const state = await focus();
+      proof.steps.push(state);
+      if (state.writing && state.focusVisible && state.hit && state.rect.height >= 24 &&
+          (state.outline.style !== 'none' && Number.parseFloat(state.outline.width) > 0 || state.shadow !== 'none')) break;
+    }
+    const record = proof.steps.at(-1);
+    assert.ok(record.writing && record.focusVisible && record.hit && record.opacity >= .99 && record.mask === 'none' &&
+      record.visibility === 'visible', 'native Tab failed to show and hit a real focus target during the brush entrance');
+    assert.ok(record.rect.height >= 24 && record.rect.width >= 24, 'focused control is below the 24px hit-size threshold');
+    const photo = await snapshot(page, 'paper-focus-during-brush');
+    proof.image = { file: photo.file, hash: photo.hash };
+    const bitmap = png(photo.bytes);
+    const focusColor = record.outline.style === 'none' ? colorTokens(record.shadow.match(/rgba?\([^)]+\)/)?.[0] ?? '') : colorTokens(record.outline.color);
+    const lo = Math.max(0, Math.floor(record.rect.top - 9));
+    const hi = Math.min(bitmap.height, Math.ceil(record.rect.bottom + 9));
+    const left = Math.max(0, Math.floor(record.rect.left - 9));
+    const right = Math.min(bitmap.width, Math.ceil(record.rect.right + 9));
+    const edgeContrasts = [];
+    for (let y = lo; y < hi; y++) for (let x = left; x < right; x++) {
+      if (Math.min(Math.abs(x - record.rect.left), Math.abs(x - record.rect.right),
+        Math.abs(y - record.rect.top), Math.abs(y - record.rect.bottom)) > 6) continue;
+      const actual = bitmap.pixel(x, y);
+      if (focusColor.length < 3 || Math.max(...actual.map((value, index) => Math.abs(value - focusColor[index]))) > 40) continue;
+      for (const [nx, ny] of [[x - 4, y], [x + 4, y], [x, y - 4], [x, y + 4]]) {
+        if (nx >= left && nx < right && ny >= lo && ny < hi) edgeContrasts.push(contrast(actual, bitmap.pixel(nx, ny)));
+      }
+    }
+    proof.focusRaster = { samples: edgeContrasts.length, detectableEdges: edgeContrasts.filter(ratio => ratio >= 3).length };
+    assert.ok(proof.focusRaster.detectableEdges >= 4, 'no visibly rasterized 3:1 focus edge against adjacent colors');
+    await page.waitForFunction(() => !document.documentElement.hasAttribute('data-writing'));
+    proof.settled = await focus();
+    assert.equal(proof.settled.label, record.label);
+    assert.equal(proof.settled.hit, true);
+    assert.equal(proof.settled.focusVisible, true);
+  } finally { await context.close(); }
 }
 
 async function brushCase(row) {
@@ -481,14 +725,14 @@ async function brushCase(row) {
   assert.ok(['flowchart', 'heading'].includes(flat));
   const cases = mode === 'flat-mutation'
     ? [flat === 'heading' ? { id: 'home-switch', url: '/', trigger: 'switch', require: ['heading'] }
-      : { id: 'flowchart-switch', url: flow, trigger: 'switch', require: ['diagram', 'svgMark'] }]
+      : { id: 'flowchart-switch', url: flow, trigger: 'switch', require: ['diagram'] }]
     : [
-      { id: 'home-direct', url: '/', require: ['heading', 'reading', 'shell'] },
-      { id: 'home-switch', url: '/', trigger: 'switch', require: ['heading', 'reading', 'shell'] },
-      { id: 'home-lesson', url: '/', trigger: 'lesson-link', require: ['shell', 'heading', 'reading'] },
-      { id: 'python-direct', url: trace, require: ['shell', 'heading', 'reading'] },
+      { id: 'home-direct', url: '/', require: ['heading', 'reading', 'surface', 'field'] },
+      { id: 'home-switch', url: '/', trigger: 'switch', require: ['heading', 'reading', 'surface', 'field'] },
+      { id: 'home-lesson', url: '/', trigger: 'lesson-link', require: ['shell', 'heading', 'reading', 'field'] },
+      { id: 'python-direct', url: trace, require: ['shell', 'heading', 'reading', 'surface'] },
       ...(mode === 'production' ? [] : [
-        { id: 'flowchart-switch', url: flow, trigger: 'switch', require: ['heading', 'diagram', 'svgMark'] },
+        { id: 'flowchart-switch', url: flow, trigger: 'switch', require: ['heading', 'diagram'] },
         { id: 'chart-switch', url: bigO, target: '.js-content-inner canvas', trigger: 'switch', require: ['canvas'] },
       ]),
     ];
@@ -501,6 +745,13 @@ async function brushCase(row) {
     } catch (error) {
       row.verdicts.push({ id: item.id, status: 'failed', error: error.message });
     }
+  }
+  if (mode !== 'flat-mutation') {
+    row.focusDuringBrush = {};
+    try {
+      await focusDuringBrush(row.focusDuringBrush);
+      row.verdicts.push({ id: 'focus-during-brush', status: 'passed' });
+    } catch (error) { row.verdicts.push({ id: 'focus-during-brush', status: 'failed', error: error.message }); }
   }
   assert.ok(row.verdicts.every(item => item.status === 'passed'), row.verdicts.filter(item => item.error).map(item => `${item.id}: ${item.error}`).join('\n'));
 }
@@ -816,6 +1067,7 @@ async function materialsCase(row) {
     const proof = {};
     row.themes[theme] = proof;
     try {
+      await installCanvasTextWitness(ctx);
       const page = await ctx.newPage();
       captureErrors(page, proof);
       await ready(page, trace, theme, proof);
@@ -849,18 +1101,29 @@ async function materialsCase(row) {
         return { width: canvas.width, height: canvas.height, ink, colors: colors.size, bitmap: canvas.toDataURL() };
       });
       await chart.waitFor({ state: 'visible' });
+      await page.waitForFunction(expected => {
+        const node = document.querySelector('.js-content-inner canvas');
+        return (node && window.__paperChartText?.(node).filter(entry => entry.theme === expected && entry.numeric).length > 4);
+      }, theme, { timeout: 5000 });
       const before = await chartState();
+      const textBefore = await chartText(chart, theme);
       assert.ok(before.ink > 100 && before.colors > 7, 'no actual Chart.js raster');
       const quadratic = page.getByRole('checkbox', { name: /Quadratic/ }).first();
+      const quadraticBefore = await quadratic.isChecked();
       await quadratic.click();
-      assert.equal(await quadratic.isChecked(), true);
+      assert.equal(await quadratic.isChecked(), !quadraticBefore);
       await chart.scrollIntoViewIfNeeded();
-      const after = await chartState();
+      let after = await chartState();
+      for (let trial = 0; trial < 8 && after.bitmap === before.bitmap; trial++) {
+        await page.waitForTimeout(100);
+        after = await chartState();
+      }
       const bounds = await chart.boundingBox();
       await chart.hover({ position: { x: bounds.width * .6, y: bounds.height * .5 } });
       const hover = await chartState();
       const brief = ({ bitmap, ...rest }) => ({ ...rest, hash: sha(bitmap) });
-      proof.chart = { before: brief(before), after: brief(after), hover: brief(hover) };
+      proof.chart = { before: brief(before), after: brief(after), hover: brief(hover), textBefore, textAfter: await chartText(chart, theme),
+        quadraticBefore, quadraticAfter: await quadratic.isChecked() };
       assert.notEqual(proof.chart.before.hash, proof.chart.after.hash, 'quadratic checkbox did not change canvas paint');
       await surfaces(page, proof.chart, `materials-${theme}-chart`);
 

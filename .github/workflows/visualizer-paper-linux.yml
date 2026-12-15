@@ -17,7 +17,7 @@ jobs:
     timeout-minutes: 340
     env:
       VISUALIZER_DRIVER_REF: refs/heads/verify-visualizer-paper-modes
-      VISUALIZER_CANDIDATE: f32d7ee35f2e4ff7d73e440e4dd920c3066e920e
+      VISUALIZER_CANDIDATE: c4038a7f4f4b53f0bb05a94a11ddfdd4b84e1b58
       VISUALIZER_NODE_VERSION: '24.24.0'
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
