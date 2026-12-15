@@ -1,0 +1,104 @@
+# Transport template. Copy the four harness files and owner.public.pem into
+# .paper-agn/ on the control branch, then place this in .github/workflows/.
+name: Signed Calligraphy and Parchment release
+on:
+  push:
+    branches: [verify-visualizer-paper-signed]
+    paths:
+      - .github/workflows/visualizer-paper-signed.yml
+      - .paper-agn/**
+permissions:
+  contents: read
+concurrency:
+  group: signed-paper-control
+  cancel-in-progress: false
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 340
+    env:
+      VISUALIZER_DRIVER_REF: refs/heads/verify-visualizer-paper-signed
+      VISUALIZER_CANDIDATE: 24ccd05fe3230c916501cefa04afb1c85fe3757f
+      VISUALIZER_NODE_VERSION: '24.24.0'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: ${{ env.VISUALIZER_NODE_VERSION }}
+      - run: bash .paper-agn/runner.sh bootstrap
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: linux-bootstrap-${{ github.run_attempt }}
+          path: |
+            /opt/visualizer-loop/public/runner.public.pem
+            /opt/visualizer-loop/public/bootstrap.sealed.json
+          if-no-files-found: error
+          retention-days: 1
+      - uses: ./.paper-agn/checkpoint
+        with:
+          stage: replay
+      - uses: ./.paper-agn/checkpoint
+        with:
+          stage: replay-review
+      - uses: ./.paper-agn/checkpoint
+        with:
+          stage: admit
+      - uses: ./.paper-agn/checkpoint
+        with:
+          stage: observe
+      - uses: ./.paper-agn/checkpoint
+        with:
+          stage: observe-review
+      - uses: ./.paper-agn/checkpoint
+        with:
+          stage: report
+      - uses: ./.paper-agn/checkpoint
+        with:
+          stage: report-review
+      - uses: ./.paper-agn/checkpoint
+        with:
+          stage: accept
+      - uses: ./.paper-agn/checkpoint
+        with:
+          stage: postdeploy
+      - uses: ./.paper-agn/checkpoint
+        with:
+          stage: postdeploy-observe-review
+      - uses: ./.paper-agn/checkpoint
+        with:
+          stage: postdeploy-report-admit
+      - uses: ./.paper-agn/checkpoint
+        with:
+          stage: postdeploy-report
+      - uses: ./.paper-agn/checkpoint
+        with:
+          stage: postdeploy-review
+      - uses: ./.paper-agn/checkpoint
+        with:
+          stage: verify
+      - uses: ./.paper-agn/checkpoint
+        with:
+          stage: verify-record
+      - uses: ./.paper-agn/checkpoint
+        with:
+          stage: verify-review
+      - uses: ./.paper-agn/checkpoint
+        with:
+          stage: whole-change-record
+      - uses: ./.paper-agn/checkpoint
+        with:
+          stage: whole-change-review
+      - uses: ./.paper-agn/checkpoint
+        with:
+          stage: final-record
+      - uses: ./.paper-agn/checkpoint
+        with:
+          stage: final-review
+      - uses: ./.paper-agn/checkpoint
+        with:
+          stage: delivery
+      - uses: ./.paper-agn/checkpoint
+        with:
+          stage: terminal
