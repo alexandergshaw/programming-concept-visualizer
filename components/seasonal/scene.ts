@@ -13,6 +13,7 @@ const fraction = (value: number) => value - Math.floor(value);
 const noise = (index: number) => fraction(Math.sin(index * 127.1 + 311.7) * 43758.5453);
 
 type Lane = { left: number; width: number };
+type Band = Lane & { top: number; height: number };
 
 export function mountScene(canvas: HTMLCanvasElement, season: Season, animated: boolean, dark: boolean) {
   const context = canvas.getContext('2d');
@@ -31,7 +32,8 @@ export function mountScene(canvas: HTMLCanvasElement, season: Season, animated: 
   let covered = false;
   let lanes: Lane[] = [];
   let shelves: DOMRect[] = [];
-  let ground: { left: number; top: number; width: number; height: number } | undefined;
+  let ground: Band | undefined;
+  let nook: Band | undefined;
 
   function measure(context: CanvasRenderingContext2D) {
     width = canvas.clientWidth;
@@ -51,7 +53,7 @@ export function mountScene(canvas: HTMLCanvasElement, season: Season, animated: 
     const paddingLeft = edges ? Number.parseFloat(edges.paddingLeft) || 0 : 0;
     const paddingRight = edges ? Number.parseFloat(edges.paddingRight) || 0 : 0;
     const paddingBottom = edges ? Number.parseFloat(edges.paddingBottom) || 0 : 0;
-    const rail = document.querySelector('[data-seasonal-rail]')?.getBoundingClientRect();
+    const rail = document.querySelector('.js-sidebar')?.getBoundingClientRect();
     const left = rail && rail.left >= 0 && rail.width > 0 ? Math.max(0, rail.right) : 0;
     const innerLeft = Math.max(left, Math.min(width, (bounds?.left ?? 14) + paddingLeft - 5));
     const innerRight = Math.min(width, Math.max(0, (bounds?.right ?? width - 14) - paddingRight + 5));
@@ -59,13 +61,45 @@ export function mountScene(canvas: HTMLCanvasElement, season: Season, animated: 
       { left: innerLeft - Math.min(160, innerLeft - left), width: Math.min(160, innerLeft - left) },
       { left: innerRight, width: Math.min(180, width - innerRight) },
     ].filter((lane) => lane.width >= 3);
-    shelves = Array.from(document.querySelectorAll('[data-seasonal-shelf]'), (node) => node.getBoundingClientRect())
+    shelves = Array.from(document.querySelectorAll('[data-seasonal-shelf], [data-instruction]'), (node) => node.getBoundingClientRect())
       .filter((rect) => rect.top >= 62 && rect.top < height && rect.width >= 40).slice(0, 5);
     const finalGap = bounds ? height - Math.max(62, bounds.bottom - paddingBottom + 8) : 0;
     ground = finalGap >= 16
       ? { left: Math.max(left, innerRight - 155), top: height - Math.min(finalGap, 64), width: Math.min(innerRight - left, 155), height: Math.min(finalGap, 64) }
       : undefined;
+    const trim = document.querySelector('[data-seasonal-nook]')?.getBoundingClientRect();
+    const hint = document.querySelector('[data-seasonal-hint]')?.getBoundingClientRect();
+    nook = undefined;
+    if (trim && trim.top >= 0 && trim.width >= 36 && trim.height > 0) {
+      let start = trim.left;
+      let end = trim.right;
+      if (hint && hint.bottom > trim.top && hint.top < trim.bottom && hint.left < end && hint.right > start) {
+        if (hint.left > start) end = hint.left - 3;
+        else start = hint.right + 3;
+      }
+      if (end - start >= 35) nook = { left: start, width: end - start, top: trim.top, height: trim.height };
+    }
     covered = !!document.querySelector(DRAWER_OR_DIALOG);
+  }
+
+  function paintBand(context: CanvasRenderingContext2D, band: Band, paint: number, accumulation: number, deliberate: number) {
+    const { left, top, width: span, height: depth } = band;
+    const bottom = top + depth;
+    const stage = animated ? elapsed % 17 : 10;
+    drawPaintEdge(context, season, left, top, span, depth, paint, dark);
+    drawGround(context, season, left, top, span, depth, accumulation, dark);
+    if (span >= 30 && season === 'spring') {
+      const run = deliberate > 0 ? 1 - deliberate : Math.min(1, stage / 2.6);
+      drawSquirrel(context, left + span * (.24 + run * .49), bottom - Math.min(13, depth * .27),
+        Math.min(25, span * .31, depth * .72), 1, animated && run < 1 ? elapsed * 15 : 0, dark);
+    }
+    if (animated && span >= 32 && season === 'autumn' && stage > 9 && stage < 10.1) {
+      const fall = (stage - 9) / 1.1;
+      const treeHeight = Math.min(depth, span * .36, 70);
+      const x = left + Math.min(span, 200) * .73 + treeHeight * .13;
+      drawParticle(context, 'apple', x + fall * 5, bottom - treeHeight * .82 * (1 - fall * fall),
+        Math.max(2, treeHeight * .063), fall * 2, 1, dark);
+    }
   }
 
   function draw(context: CanvasRenderingContext2D) {
@@ -90,18 +124,14 @@ export function mountScene(canvas: HTMLCanvasElement, season: Season, animated: 
         drawHangingVine(context, externalLane.left, shelf.top, externalLane.width, dark);
       }
     }
-    if (ground) {
-      drawPaintEdge(context, season, ground.left, ground.top, ground.width, ground.height, paint, dark);
-      drawGround(context, season, ground.left, ground.top, ground.width, ground.height, accumulation, dark);
-    }
-
     const deliberate = Math.max(0, 1 - (elapsed - stirredAt) / 3.5);
     const passive = Math.max(0, 1 - (elapsed - pointerAt) / 1.5);
+    if (ground) paintBand(context, ground, paint, accumulation, deliberate);
+    if (nook) paintBand(context, nook, paint, accumulation, deliberate);
     for (const lane of lanes) {
       const { left, width: span } = lane;
       const depth = Math.min(92, Math.max(16, span * .56));
-      drawPaintEdge(context, season, left, height - depth, span, depth, paint, dark);
-      drawGround(context, season, left, height - depth, span, depth, accumulation, dark);
+      paintBand(context, { left, top: height - depth, width: span, height: depth }, paint, accumulation, deliberate);
       context.save();
       context.beginPath();
       context.rect(left, 57, span, Math.max(0, height - 57));
@@ -130,26 +160,7 @@ export function mountScene(canvas: HTMLCanvasElement, season: Season, animated: 
         drawParticle(context, species[season], x, y, size, seed + (animated ? elapsed * .42 : 0), glimmer, dark);
       }
 
-      const stage = animated ? elapsed % 17 : 10;
-      if (span >= 18 && season === 'spring') {
-        const run = deliberate > 0 ? 1 - deliberate : Math.min(1, stage / 2.6);
-        const size = Math.min(25, span * .31);
-        drawSquirrel(context, left + span * (.24 + run * .49), height - Math.min(13, depth * .27), size, 1,
-          animated && run < 1 ? elapsed * 15 : 0, dark);
-      }
-      if (animated && span >= 32 && season === 'autumn' && stage > 9 && stage < 10.1) {
-        const fall = (stage - 9) / 1.1;
-        const treeHeight = Math.min(depth, span * .36, 70);
-        const x = left + Math.min(span, 200) * .73 + treeHeight * .13;
-        drawParticle(context, 'apple', x + fall * 5, height - treeHeight * .82 * (1 - fall * fall),
-          Math.max(2, treeHeight * .063), fall * 2, 1, dark);
-      }
       context.restore();
-    }
-    if (ground && season === 'spring' && !lanes.some((lane) => lane.width >= 18)) {
-      const progress = animated ? Math.min(1, (deliberate ? (1 - deliberate) * 1.3 : (elapsed % 17) / 2.6)) : 1;
-      drawSquirrel(context, ground.left + ground.width * (.21 + progress * .52), height - 3,
-        Math.min(22, ground.height * .67), 1, animated && progress < 1 ? elapsed * 15 : 0, dark);
     }
   }
 

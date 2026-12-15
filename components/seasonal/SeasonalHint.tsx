@@ -40,7 +40,7 @@ export default function SeasonalHint({ floating, returnFocus }: { floating: bool
 
   if (!show || !atTop) return null;
   return (
-    <div className={styles.hint} data-motion={effective}>
+    <div className={styles.hint} data-seasonal-hint data-motion={effective}>
       <button type="button" className={styles.dismiss} aria-label="Dismiss Seasonal view hint" onClick={() => {
         returnFocus();
         acknowledgeSeasonalHint();

@@ -111,7 +111,8 @@ export default function SettingsMenu({
           <ListItemText primary="Seasonal view" />
         </MenuItem>}
       </Menu>
-      {seasonalAvailable && <SeasonalSettings open={seasonalOpen} onClose={() => setSeasonalOpen(false)} returnFocus={returnFocus} />}
+      {seasonalAvailable && <SeasonalSettings open={seasonalOpen} onClose={() => setSeasonalOpen(false)} returnFocus={returnFocus}
+        themes={THEME_OPTIONS} theme={themePreference} setTheme={setThemePreference} />}
     </>
   );
 }

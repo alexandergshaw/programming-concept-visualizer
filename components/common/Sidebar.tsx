@@ -113,7 +113,7 @@ export default function Sidebar({ title, items, onSelect, defaultOpen = [], acti
           onClick={() => setMobileOpen(false)}
         />
       )}
-      <aside ref={rail} data-seasonal-rail
+      <aside ref={rail}
         className={`js-sidebar${mobileOpen ? ' open' : ''}`}
         style={{
           position: 'fixed', // Fix the sidebar in place

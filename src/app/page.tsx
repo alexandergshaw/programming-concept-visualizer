@@ -185,7 +185,9 @@ export default function LandingPage() {
 
       <Container maxWidth="lg" data-seasonal-content sx={{ pt: 4, pb: 4 }}>
         {/* Hero */}
-        <Box sx={{ mb: 3 }}>
+        <Box sx={{ mb: 3, position: 'relative' }}>
+          <Box aria-hidden="true" data-seasonal-nook sx={{ display: { xs: 'block', sm: 'none' }, position: 'absolute',
+            pointerEvents: 'none', insetInlineStart: 55, top: -16, width: 70, height: 46 }} />
           <CodeIcon sx={{ fontSize: 34, color: 'var(--accent-strong)', mb: 1 }} />
           <Typography
             variant="h3"

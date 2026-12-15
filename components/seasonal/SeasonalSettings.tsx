@@ -1,10 +1,18 @@
 'use client';
 
 import { Button, Dialog, DialogActions, DialogContent, DialogTitle, FormControl, FormControlLabel, FormLabel, Radio, RadioGroup, Typography } from '@mui/material';
+import type { ThemePreference } from '../common/themeConfig';
 import { setHemisphere, setSeasonalMode, STIR_SCENE, useCurrentSeason, useSeasonalPreferences } from './preferences';
 import { sceneActions, seasonalNames } from './season';
 
-export function SeasonalSettings({ open, onClose, returnFocus }: { open: boolean; onClose: () => void; returnFocus: () => void }) {
+export function SeasonalSettings({ open, onClose, returnFocus, themes, theme, setTheme }: {
+  open: boolean;
+  onClose: () => void;
+  returnFocus: () => void;
+  themes: readonly { value: ThemePreference; label: string }[];
+  theme: ThemePreference;
+  setTheme: (theme: ThemePreference) => void;
+}) {
   const { effective, mode, reduced, hemisphere } = useSeasonalPreferences();
   const season = useCurrentSeason(hemisphere);
   return (
@@ -12,6 +20,15 @@ export function SeasonalSettings({ open, onClose, returnFocus }: { open: boolean
       disableRestoreFocus slotProps={{ transition: { onExited: returnFocus } }}>
       <DialogTitle id="seasonal-settings-title">Seasonal view</DialogTitle>
       <DialogContent sx={{ display: 'grid', gap: 2 }}>
+        <FormControl>
+          <FormLabel id="seasonal-theme-label">Theme</FormLabel>
+          <RadioGroup aria-labelledby="seasonal-theme-label" value={theme} row onChange={(_, value) => {
+            const selection = themes.find((option) => option.value === value);
+            if (selection) setTheme(selection.value);
+          }} sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr' }}>
+            {themes.map(({ value, label }) => <FormControlLabel key={value} value={value} control={<Radio />} label={label} />)}
+          </RadioGroup>
+        </FormControl>
         <Typography variant="body2" color="text.secondary" aria-live="polite">
           {season ? `${seasonalNames[season]} · ` : ''}Changes with the month on your device.
         </Typography>

@@ -36,7 +36,7 @@ export default function TopicGuide({
   const firstLesson = navItems[0]?.children?.[0] ?? navItems[0];
   return (
     <div className={s.guide} data-no-permalink>
-      <div className={s.cover} data-seasonal-shelf>
+      <div className={s.cover}>
         <div>
           <span className={s.eyebrow}>{count} interactive lessons</span>
           <h1>{pageTitle.replace(/ Topics$/, '')}</h1>
