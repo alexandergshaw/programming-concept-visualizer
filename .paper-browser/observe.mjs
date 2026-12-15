@@ -1350,35 +1350,85 @@ function contrast(a, b) {
 }
 
 async function surfaces(page, row, name) {
+  if (name.endsWith('-settings') || name.endsWith('-dialog')) {
+    const selector = name.endsWith('-settings') ? '.MuiPopover-paper:has([role="menu"])' : '.MuiDialog-paper';
+    await page.waitForFunction(selector => Array.from(document.querySelectorAll(selector)).some(node => {
+      const css = getComputedStyle(node);
+      return Number(css.opacity) >= .99 && css.visibility === 'visible' && node.getBoundingClientRect().width >= 100;
+    }), selector, { timeout: 3000 });
+  }
   const sample = await page.evaluate(() => {
     const specs = {
-      root: 'body', chrome: '.MuiAppBar-root, header', raised: '.MuiPaper-root',
-      code: 'pre', dialog: '.MuiPopover-paper, .MuiDialog-paper', visual: '[data-visual-scene], svg[role="img"], canvas:not([data-season])',
+      root: 'body, div:has(> .MuiContainer-root[data-seasonal-content]), .js-content',
+      chrome: '.MuiAppBar-root, header',
+      raised: '.MuiPaper-root:not(.MuiAppBar-root,.MuiPopover-paper,.MuiDialog-paper), .MuiCard-root',
+      code: 'pre', menu: '.MuiPopover-paper[role], .MuiPopover-paper:has([role="menu"])',
+      dialog: '.MuiDialog-paper', visual: '[data-visual-scene], svg[role="img"], canvas:not([data-season])',
     };
     const result = {};
-    for (const [key, sel] of Object.entries(specs)) {
-      const candidates = [...document.querySelectorAll(sel)];
-      const node = candidates.find(el => {
-        const b = el.getBoundingClientRect();
-        return b.width > 35 && b.height > 16 && b.right > 40 && b.left < innerWidth - 24 && b.bottom > 16 && b.top < innerHeight - 16;
-      });
-      if (!node) continue;
-      const css = getComputedStyle(node);
-      const b = node.getBoundingClientRect();
-      const text = [...node.querySelectorAll('p, h1, h2, h3, button, label, a, code')].find(element => !!element.textContent.trim() && element.getBoundingClientRect().height > 5);
-      const pixels = [];
-      for (let y = 4; y < Math.min(b.height - 5, 34); y += 2) for (let x = 4; x < Math.min(b.width - 5, 36); x += 2) {
-        if (node === document.elementFromPoint(b.left + x, b.top + y)) pixels.push([Math.round(b.left + x), Math.round(b.top + y)]);
+    const styles = new Map();
+    const style = node => {
+      if (!styles.has(node)) styles.set(node, getComputedStyle(node));
+      return styles.get(node);
+    };
+    const textBounds = new Map();
+    const foregroundBounds = node => {
+      if (!textBounds.has(node)) {
+        const rects = [];
+        for (const child of node.childNodes) {
+          if (child.nodeType !== Node.TEXT_NODE || !child.textContent.trim()) continue;
+          const range = document.createRange();
+          range.selectNodeContents(child);
+          rects.push(...range.getClientRects());
+        }
+        textBounds.set(node, rects);
       }
-      result[key] = { bounds: { left: b.left, top: b.top, right: b.right, bottom: b.bottom }, local: css.backgroundColor,
-        fg: css.color, image: css.backgroundImage, foreground: text && getComputedStyle(text).color, pixels };
+      return textBounds.get(node);
+    };
+    const ownsBackground = (surface, x, y) => {
+      const hit = document.elementFromPoint(x, y);
+      if (!hit || !surface.contains(hit)) return false;
+      for (let current = hit; current; current = current.parentElement) {
+        if (foregroundBounds(current).some(rect => x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom)) return false;
+        if (current === surface) return true;
+        if (current.matches('svg, canvas, img, video, iframe, button, a, input, textarea, select, label, [role="menuitem"], [role="menuitemradio"]')) return false;
+        const css = style(current);
+        if (css.backgroundImage !== 'none' || !['transparent', 'rgba(0, 0, 0, 0)'].includes(css.backgroundColor) ||
+            css.opacity !== '1' || css.filter !== 'none') return false;
+      }
+      return false;
+    };
+    for (const [key, sel] of Object.entries(specs)) {
+      for (const node of document.querySelectorAll(sel)) {
+        const b = node.getBoundingClientRect();
+        // Work in the actual viewport intersection, even if the document or
+        // owning surface starts above/beside the captured region.
+        const left = Math.max(4, Math.ceil(b.left + 4)), top = Math.max(4, Math.ceil(b.top + 4));
+        const right = Math.min(innerWidth - 4, Math.floor(b.right - 4)), bottom = Math.min(innerHeight - 4, Math.floor(b.bottom - 4));
+        if (right - left < 28 || bottom - top < 10) continue;
+        const pixels = [];
+        const xStep = Math.max(2, Math.floor((right - left) / 35));
+        const yStep = Math.max(2, Math.floor((bottom - top) / 28));
+        for (let y = top; y < bottom; y += yStep) for (let x = left; x < right; x += xStep) {
+          if (ownsBackground(node, x, y)) pixels.push([x, y]);
+        }
+        const css = style(node);
+        const text = [...node.querySelectorAll('p, h1, h2, h3, button, label, a, code')].find(element => !!element.textContent.trim() && element.getBoundingClientRect().height > 5);
+        const patch = { element: node.tagName, bounds: { left: b.left, top: b.top, right: b.right, bottom: b.bottom },
+          intersection: { left, top, right, bottom }, local: css.backgroundColor,
+          fg: css.color, image: css.backgroundImage, foreground: text && style(text).color, pixels };
+        const previous = result[key];
+        const score = value => Math.min(value.pixels.length, 240) + (/paper-grain\.svg/.test(value.image) ? 300 : 0);
+        if (!previous || score(previous) < score(patch)) result[key] = patch;
+        if (pixels.length >= 240 && /paper-grain\.svg/.test(css.backgroundImage)) break;
+      }
     }
-    return { sample: result, overlay: getComputedStyle(document.body, '::after').backgroundImage };
+    return { sample: result, bodyImage: style(document.body).backgroundImage, viewport: [innerWidth, innerHeight] };
   });
   const shot = await snapshot(page, name);
-  const bitmap = png(shot.bytes);
+  const bitmap = registeredBitmap(png(shot.bytes), sample.viewport);
   row.image = { file: shot.file, hash: shot.hash };
-  row.overlay = sample.overlay;
+  row.bodyImage = sample.bodyImage;
   row.patches = {};
   for (const [key, spec] of Object.entries(sample.sample)) {
     const pixels = spec.pixels.filter(([x, y]) => x >= 0 && y >= 0 && x < bitmap.width && y < bitmap.height).map(([x, y]) => bitmap.pixel(x, y));
@@ -1449,7 +1499,10 @@ async function materialsCase(row) {
       await installCanvasTextWitness(ctx);
       const page = await ctx.newPage();
       captureErrors(page, proof);
-      await ready(page, trace, theme, proof);
+      await ready(page, '/', theme, proof);
+      proof.landing = {};
+      await surfaces(page, proof.landing, `materials-${theme}-landing`);
+      await ready(page, trace, theme);
       await forLoopCode(page).scrollIntoViewIfNeeded();
       proof.trace = {};
       await surfaces(page, proof.trace, `materials-${theme}-trace`);
@@ -1584,12 +1637,19 @@ async function materialsCase(row) {
   assert.deepEqual(row.themes.calligraphy.turtle.after, row.themes.academic.turtle.after);
   assert.deepEqual(row.themes.parchment.turtle.after, row.themes.academic.turtle.after);
   for (const theme of paperModes) {
-    assert.match(row.themes[theme].settings.overlay, /paper-grain/);
-    assert.match(row.themes[theme].dialog.patches.dialog?.image ?? '', /paper-grain/);
     const proof = row.themes[theme];
-    const textured = [proof.trace, proof.settings, proof.chart, proof.dialog]
-      .flatMap(view => Object.values(view.patches)).filter(patch => patch.colorCount > 1 && patch.n >= 15);
-    assert.ok(textured.length >= 2, `${theme}: two or more real painted samples are required`);
+    const paintedGrain = patch => /paper-grain\.svg/.test(patch?.image ?? '') && patch.n >= 15 && patch.colorCount > 1;
+    for (const [surface, patch] of [
+      ['root', proof.landing.patches.root],
+      ['Settings menu', proof.settings.patches.menu],
+      ['Seasonal dialog', proof.dialog.patches.dialog],
+    ]) {
+      assert.match(patch?.image ?? '', /paper-grain\.svg/, `${theme}: ${surface} must own the actual grain image`);
+      assert.ok(paintedGrain(patch), `${theme}: ${surface} needs 15 or more real owned pixels with variation`);
+    }
+    assert.match(proof.landing.bodyImage, /paper-grain\.svg/, `${theme}: body needs its own grain image`);
+    assert.ok([proof.trace.patches.code, proof.trace.patches.raised, proof.chart.patches.raised].some(paintedGrain),
+      `${theme}: an additional code or raised surface needs real grain with visible variation`);
   }
 }
 
