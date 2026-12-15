@@ -3,6 +3,7 @@
 import { ReactNode, useEffect } from 'react';
 import { ThemeProvider, createTheme, CssBaseline, type Theme } from '@mui/material';
 import { useThemePreference, type ThemePreference } from './settings';
+import SeasonalView from '../seasonal/SeasonalView';
 
 // Shared across every theme: flat buttons, no Paper gradient.
 const sharedComponents = {
@@ -138,7 +139,7 @@ export default function Providers({
   return (
     <ThemeProvider theme={theme}>
       <CssBaseline />
-      {children}
+      <SeasonalView dark={theme.palette.mode === 'dark'}>{children}</SeasonalView>
     </ThemeProvider>
   );
 }
