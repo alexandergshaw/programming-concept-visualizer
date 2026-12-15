@@ -38,7 +38,7 @@ async function matchedPage(origin, theme, variant, path, action) {
 async function lessonInsets(page) {
   const workbench = page.locator('[id="try-it:-interactive-for-loop"]').filter({ has: page.getByRole('heading', { name: 'Try It: Interactive For Loop' }) });
   await workbench.getByText('Create List:', { exact: true }).waitFor();
-  return workbench.evaluate(section => {
+  const ownerGeometry = await workbench.evaluate(section => {
     const html = document.documentElement;
     const direction = getComputedStyle(html).direction;
     const shell = document.querySelector('.js-layout');
@@ -75,14 +75,29 @@ async function lessonInsets(page) {
       }
       throw Error('Missing visible first text range');
     };
+    const row = action.parentElement;
     const inset = { toolbar: boxes(body, toolbar), column: boxes(outer, column), title: line(column, title), prose: line(column, prose),
-      code: boxes(code.parentElement, code), workbench: boxes(section, code.parentElement), control: boxes(action.parentElement, action) };
+      code: boxes(code.parentElement, code), workbench: boxes(section, code.parentElement), controls: boxes(row.parentElement, row) };
     if (rail?.getBoundingClientRect().width > 0) Object.assign(inset, { rail: boxes(shell, rail), body: boxes(shell, body) });
     return { path: location.pathname + location.search, viewport: [innerWidth, innerHeight], dpr: devicePixelRatio, direction,
       scroll: [scrollX, scrollY], document: { scroll: html.scrollWidth, client: html.clientWidth, overflow: html.scrollWidth - html.clientWidth },
+      buttons: { row: row.getBoundingClientRect().toJSON(), justification: getComputedStyle(row).justifyContent,
+        rects: [...row.querySelectorAll('button')].map(button => ({ name: button.textContent.trim(), ...boxes(row, button) })) },
       code: { direction: getComputedStyle(code).direction, overflow: getComputedStyle(code).overflowX,
         scroll: code.scrollWidth, client: code.clientWidth, body: code.innerText }, inset };
   });
+  const action = workbench.getByRole('button', { name: 'Next Step', exact: true });
+  await action.scrollIntoViewIfNeeded();
+  ownerGeometry.workbenchHit = await action.evaluate(button => {
+    const b = button.getBoundingClientRect();
+    const viewport = { width: innerWidth, height: innerHeight };
+    const points = [[.5, .5], [.2, .25], [.8, .25], [.2, .75], [.8, .75]].map(([x, y]) => ({ x: b.left + x * b.width, y: b.top + y * b.height }));
+    return { viewport, physical: points.map(({ x, y }) => button.contains(document.elementFromPoint(x, y))), scroll: [scrollX, scrollY],
+      bounds: b.toJSON(), width: b.width, height: b.height };
+  });
+  assert.ok(ownerGeometry.workbenchHit.width >= 24 && ownerGeometry.workbenchHit.height >= 24 && ownerGeometry.workbenchHit.physical.every(Boolean),
+    'The actual Next Step action has a live, unobscured target after native scroll');
+  return ownerGeometry;
 }
 
 function difference(tag, a, b, cap = 1) {
@@ -101,7 +116,7 @@ function compareLayout(a, b, tag) {
   for (const [part, pair] of Object.entries(b.inset)) {
     const previous = a.inset[part];
     difference(`${tag}.${part}.start`, previous.start, pair.start);
-    if (typeof previous.end === 'number' && part !== 'control') difference(`${tag}.${part}.end`, previous.end, pair.end);
+    if (typeof previous.end === 'number') difference(`${tag}.${part}.end`, previous.end, pair.end);
   }
 }
 
