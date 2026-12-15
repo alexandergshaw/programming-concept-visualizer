@@ -72,6 +72,9 @@ export function replayArchive(archive, candidate, { getState, apply, result, pla
       case 'item.advance':
         assert(payload.item === archive.item.id && permittedAdvances.has(payload.status) && !payload.evidence.length, 'Cannot replay Windows gates or post-implementation advancement');
         break;
+      case 'artifact.invalidate':
+        assert(payload.artifact === 'seasonal-clearance' && artifactIds.has(payload.artifact), 'Archived invalidation must refer to the original compact evidence remediation');
+        break;
       case 'item.configure':
         assert(payload.item === archive.item.id && artifactIds.has(payload.scopeArtifact) && artifactIds.has(payload.criteriaArtifact), 'Archived configuration does not identify its reviewed decision bodies');
         break;

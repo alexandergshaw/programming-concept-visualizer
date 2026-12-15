@@ -69,6 +69,10 @@ export BROWSER_BASELINE_SHA="$baseline"
 if [[ -f $driver/cases.txt ]]; then export SEASONAL_CASES=$(cat "$driver/cases.txt"); fi
 browser=0
 xvfb-run -a -s '-screen 0 1536x960x24' node "$driver/observe.mjs" http://127.0.0.1:3133 "$evidence" "$candidate" "$tree" > "$evidence/browser.log" 2>&1 || browser=$?
+still_dismiss=0
+if [[ -f $driver/static-dismiss.mjs ]]; then
+  node "$driver/static-dismiss.mjs" http://127.0.0.1:3133 "$evidence" "$candidate" "$tree" > "$evidence/static-dismiss.log" 2>&1 || still_dismiss=$?
+fi
 
 mutation() {
   local file=$1 old=$2 replacement=$3 suite=$4 name=$5 log=$6 result=0
@@ -80,10 +84,10 @@ mutation() {
   [[ $result == 1 ]] && grep -q '●' "$evidence/$log"
 }
 
-printf 'browser=%s\n' "$browser" > "$evidence/exits.txt"
+printf 'browser=%s\nstill_dismiss=%s\n' "$browser" "$still_dismiss" > "$evidence/exits.txt"
 mutation "$root/candidate/components/seasonal/season.ts" "hemisphere === 'south' ? 6 : 0" "hemisphere === 'south' ? 0 : 0" \
   tests/unit/seasonal/seasonalCalendar.test.ts 'calendar' 'mutation-southern.log'
 mutation "$root/candidate/components/seasonal/preferences.ts" "() => save(ACKNOWLEDGED, '1')" "() => undefined" \
   tests/unit/seasonal/seasonalAppearance.test.tsx 'dismiss' 'mutation-dismiss.log'
 git -C "$root/candidate" diff --quiet HEAD --
-exit "$browser"
+[[ $browser == 0 && $still_dismiss == 0 ]]
