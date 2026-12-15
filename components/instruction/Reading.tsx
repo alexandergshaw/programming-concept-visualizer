@@ -19,7 +19,7 @@ function Cue({ note }: { note: Note }) {
 
 export default function Reading({ note, title }: { note: Note; title?: string }) {
   return (
-    <div className={s.reading} data-instruction="" data-no-permalink="">
+    <div className={s.reading} data-instruction="" data-no-permalink="" data-seasonal-shelf>
       {title && <h1>{title}</h1>}
       <div data-rule="" className={s.rule}>
         <Inline text={note.principle} />

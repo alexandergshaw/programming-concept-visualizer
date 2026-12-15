@@ -179,11 +179,11 @@ export default function LandingPage() {
   return (
     <Box sx={{ minHeight: '100vh', background: 'var(--paper)' }}>
       {/* Floating settings gear (no header bar on the landing page). */}
-      <Box sx={{ position: 'fixed', top: 12, right: 12, zIndex: 1200 }}>
-        <SettingsMenu color="var(--ink)" />
+      <Box sx={{ position: 'fixed', top: 12, insetInlineEnd: 12, zIndex: 1200 }}>
+        <SettingsMenu color="var(--ink)" floating />
       </Box>
 
-      <Container maxWidth="lg" sx={{ pt: 4, pb: 4 }}>
+      <Container maxWidth="lg" data-seasonal-content sx={{ pt: 4, pb: 4 }}>
         {/* Hero */}
         <Box sx={{ mb: 3 }}>
           <CodeIcon sx={{ fontSize: 34, color: 'var(--accent-strong)', mb: 1 }} />
@@ -210,6 +210,7 @@ export default function LandingPage() {
 
         {/* Search */}
         <Box
+          data-seasonal-shelf
           sx={{
             display: 'flex',
             alignItems: 'center',

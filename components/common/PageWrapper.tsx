@@ -64,7 +64,7 @@ export default function PageWrapper(props: PageWrapperProps) {
             pushes the content clear of the fixed bar. */}
         <Toolbar />
         <section className="js-content">
-          <div className="js-content-inner" key={props.activeValue} ref={content}>
+          <div className="js-content-inner" data-seasonal-content key={props.activeValue} ref={content}>
             {!props.activeValue && props.navItems.length ? (
               <TopicGuide {...props} topic={topic} routePractice={routePractice} />
             ) : (
