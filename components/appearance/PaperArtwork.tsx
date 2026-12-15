@@ -15,10 +15,16 @@ const stages = [
 
 function markMonospacedSurfaces() {
   const candidates = document.querySelectorAll<HTMLElement>('main :is(.MuiBox-root, .MuiTypography-root, [style*="font-family"])');
+  const families = new Map<Element, string>();
+  const familyOf = (node: Element) => {
+    const family = families.get(node) ?? getComputedStyle(node).fontFamily;
+    families.set(node, family);
+    return family;
+  };
   const marks = Array.from(candidates).filter((node) => {
     if (node.closest('pre, code, [data-code]')) return false;
-    const family = getComputedStyle(node).fontFamily;
-    return /(?:mono|courier|consolas)/i.test(family) && (!node.parentElement || getComputedStyle(node.parentElement).fontFamily !== family);
+    const family = familyOf(node);
+    return /(?:mono|courier|consolas)/i.test(family) && (!node.parentElement || familyOf(node.parentElement) !== family);
   });
   const found = new Set(marks);
   const roots = marks.filter((node) => !node.parentElement || !found.has(node.parentElement));
@@ -145,20 +151,22 @@ export default function PaperArtwork({ calligraphy }: { calligraphy: boolean }) 
       delete html.dataset.writing;
       return;
     }
-    html.dataset.writing = '';
-    const clearLines = stageLines();
-    // MUI restores attributes on body siblings after Settings closes. Keep the
-    // decorative SVG's own aria-hidden on a nested element.
-    const clearContours = stageContours(host.current);
+    let clearLines: (() => void) | undefined;
+    let clearContours: (() => void) | undefined;
     const stop = () => {
       window.clearTimeout(timer);
       motion?.removeEventListener?.('change', stop);
       window.removeEventListener('resize', stop);
       delete html.dataset.writing;
-      clearLines();
-      clearContours();
+      clearLines?.();
+      clearContours?.();
     };
-    const timer = window.setTimeout(stop, 1100);
+    const timer = window.setTimeout(stop, 980);
+    clearLines = stageLines();
+    // MUI restores attributes on body siblings after Settings closes. Keep the
+    // decorative SVG's own aria-hidden on a nested element.
+    clearContours = stageContours(host.current);
+    html.dataset.writing = '';
     motion?.addEventListener?.('change', stop);
     window.addEventListener('resize', stop, { once: true });
     return stop;

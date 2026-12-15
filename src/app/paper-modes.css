@@ -140,7 +140,7 @@ html[data-theme='parchment'] {
 
   html[data-theme='calligraphy'][data-writing] [data-brush-line] {
     display: inline;
-    animation: var(--calligraphy-entrance) 820ms var(--ink-delay, 0ms) cubic-bezier(.27, .09, .22, .99) both;
+    animation: var(--calligraphy-entrance) 690ms var(--ink-delay, 0ms) cubic-bezier(.27, .09, .22, .99) both;
   }
 }
 
