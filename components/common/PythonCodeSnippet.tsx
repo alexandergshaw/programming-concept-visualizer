@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import IconButton from '@mui/material/IconButton';
 import ContentCopyIcon from '@mui/icons-material/ContentCopy';
 import EditIcon from '@mui/icons-material/Edit';
@@ -12,6 +12,7 @@ import TextField from '@mui/material/TextField';
 import CircularProgress from '@mui/material/CircularProgress';
 import PythonConsoleStatic from './PythonConsoleStatic';
 import { AnimationStep } from './PythonConsoleAnimation';
+import { getThemePreference } from './settings';
 
 interface PyodideInterface {
     runPython: (code: string) => string;
@@ -21,6 +22,28 @@ declare global {
     interface Window {
         loadPyodide: (config: { indexURL: string }) => Promise<PyodideInterface>;
     }
+}
+
+const pyodideURL = 'https://cdn.jsdelivr.net/pyodide/v0.24.1/full/';
+let pythonScript: Promise<void> | undefined;
+
+function createPythonInterpreter() {
+    if (!window.loadPyodide) {
+        pythonScript ??= new Promise<void>((resolve, reject) => {
+            const script = document.createElement('script');
+            script.src = `${pyodideURL}pyodide.js`;
+            script.onload = () => resolve();
+            script.onerror = () => {
+                script.remove();
+                reject(new Error('Could not load Pyodide'));
+            };
+            document.head.appendChild(script);
+        }).catch((error: unknown) => {
+            pythonScript = undefined;
+            throw error;
+        });
+    }
+    return Promise.resolve(pythonScript).then(() => window.loadPyodide({ indexURL: pyodideURL }));
 }
 
 interface PythonCodeRunnerProps {
@@ -67,34 +90,35 @@ const PythonCodeSnippet: React.FC<PythonCodeRunnerProps> = ({
     );
     const [isEditing, setIsEditing] = useState<boolean>(false);
     const [isLoading, setIsLoading] = useState<boolean>(false);
-    const [pyodideReady, setPyodideReady] = useState<boolean>(false);
-    const [pyodide, setPyodide] = useState<PyodideInterface | null>(null);
+    const [warmingUp, setWarmingUp] = useState(false);
+    const interpreter = useRef<Promise<PyodideInterface> | null>(null);
+    const mounted = useRef(false);
+
+    const getInterpreter = useCallback(() => {
+        interpreter.current ??= createPythonInterpreter().catch((error: unknown) => {
+            interpreter.current = null;
+            throw error;
+        });
+        return interpreter.current;
+    }, []);
 
     useEffect(() => {
-        if (!enableRun) return;
+        mounted.current = true;
+        return () => { mounted.current = false; };
+    }, []);
 
-        // Load Pyodide
-        const loadPyodide = async () => {
-            try {
-                // Load Pyodide from CDN
-                const script = document.createElement('script');
-                script.src = 'https://cdn.jsdelivr.net/pyodide/v0.24.1/full/pyodide.js';
-                script.onload = async () => {
-                    const pyodideInstance = await window.loadPyodide({
-                        indexURL: 'https://cdn.jsdelivr.net/pyodide/v0.24.1/full/',
-                    });
-                    setPyodide(pyodideInstance);
-                    setPyodideReady(true);
-                };
-                document.head.appendChild(script);
-            } catch (error) {
-                console.error('Failed to load Pyodide:', error);
-                setOutput('Failed to load Python interpreter. Please refresh the page.');
-            }
-        };
-
-        loadPyodide();
-    }, [enableRun]);
+    useEffect(() => {
+        // Keep unused interpreters out of Calligraphy's first paint and strokes.
+        if (!enableRun || getThemePreference() === 'calligraphy') return;
+        let active = true;
+        setWarmingUp(true);
+        void getInterpreter().catch(() => {
+            if (active) setOutput('Failed to load Python interpreter. Use Run to try again.');
+        }).finally(() => {
+            if (active) setWarmingUp(false);
+        });
+        return () => { active = false; };
+    }, [enableRun, getInterpreter]);
 
     const handleCopy = () => {
         const codeToCopy = isEditing ? editableCode : processedLines.map(line => line.code).join('\n');
@@ -110,18 +134,18 @@ const PythonCodeSnippet: React.FC<PythonCodeRunnerProps> = ({
     };
 
     const runPythonCode = async () => {
-        if (!pyodide || !pyodideReady) {
-            setOutput('Python interpreter is not ready yet. Please wait a moment and try again.');
-            return;
-        }
-
         setIsLoading(true);
         setOutput('Running Python code...');
         setTerminalSteps([]);
+        const codeToExecute = isEditing ? editableCode : processedLines.map(line => line.code).join('\n');
 
         try {
-            // Get the code to execute - use editableCode if editing, otherwise use current lines
-            const codeToExecute = isEditing ? editableCode : processedLines.map(line => line.code).join('\n');
+            const pyodide = await getInterpreter().catch(() => null);
+            if (!mounted.current) return;
+            if (!pyodide) {
+                setOutput('Failed to load Python interpreter. Use Run to try again.');
+                return;
+            }
 
             // Capture print output
             pyodide.runPython(`
@@ -172,7 +196,7 @@ ${codeToExecute.split('\n').map(line => `        ${line}`).join('\n')}
             setOutput(`Python Error: ${error}`);
             setTerminalSteps([]);
         } finally {
-            setIsLoading(false);
+            if (mounted.current) setIsLoading(false);
         }
     };
 
@@ -181,7 +205,7 @@ ${codeToExecute.split('\n').map(line => `        ${line}`).join('\n')}
             <div style={{ backgroundColor: 'var(--paper-sunken)', borderRadius: '8px', padding: '10px' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                        {enableRun && !pyodideReady && <CircularProgress size={16} />}
+                        {enableRun && warmingUp && <CircularProgress size={16} />}
                     </div>
                     <div style={{ display: 'flex', gap: '8px' }}>
                         {editable && (
@@ -199,12 +223,13 @@ ${codeToExecute.split('\n').map(line => `        ${line}`).join('\n')}
                             </Tooltip>
                         )}
                         {enableRun && (
-                            <Tooltip title={pyodideReady ? "Run Python Code" : "Python interpreter loading..."}>
+                            <Tooltip title={warmingUp ? 'Python interpreter loading...' : 'Run Python Code'}>
                                 <span>
                                     <IconButton
+                                        aria-label="Run Python Code"
                                         onClick={runPythonCode}
                                         size="small"
-                                        disabled={!pyodideReady || isLoading}
+                                        disabled={warmingUp || isLoading}
                                     >
                                         {isLoading ? <CircularProgress size={16} /> : <PlayArrowIcon fontSize="small" />}
                                     </IconButton>

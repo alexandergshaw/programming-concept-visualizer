@@ -2,7 +2,7 @@
 // layout and client components can import these. The React hooks that read/write
 // the preference live in ./settings (client only).
 
-export const THEMES = ['corporate', 'dark', 'academic', 'terminal'] as const;
+export const THEMES = ['corporate', 'dark', 'academic', 'terminal', 'calligraphy', 'parchment'] as const;
 export type ThemePreference = (typeof THEMES)[number];
 
 export const DEFAULT_THEME: ThemePreference = 'corporate';

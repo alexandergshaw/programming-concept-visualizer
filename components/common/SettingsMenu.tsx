@@ -24,6 +24,8 @@ const THEME_OPTIONS: { value: ThemePreference; label: string }[] = [
   { value: 'dark', label: 'Dark' },
   { value: 'academic', label: 'Academic' },
   { value: 'terminal', label: 'Terminal' },
+  { value: 'calligraphy', label: 'Calligraphy' },
+  { value: 'parchment', label: 'Parchment' },
 ];
 
 /**
@@ -92,6 +94,7 @@ export default function SettingsMenu({
           <MenuItem
             key={opt.value}
             selected={themePreference === opt.value}
+            aria-current={themePreference === opt.value ? 'true' : undefined}
             onClick={() => {
               setThemePreference(opt.value);
               setAnchorEl(null);

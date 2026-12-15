@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./paper-modes.css";
 
 /* ===========================================================================
    Theme variables. The DEFAULT theme is Light (deep navy on barely-off-white).
