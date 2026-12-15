@@ -135,10 +135,13 @@ async function chartPage(page, origin, theme, tag) {
         return { x, y, skip: Boolean(skip), nx: (x - left) / (right - left), ny: (y - top) / (bottom - top) };
       }) }));
     const datasetIndex = datasets.findIndex(dataset => dataset.label === 'n²');
-    const index = instance.data.labels.indexOf('500');
+    const index = instance.data.labels.findIndex(label => Number(label) === 500);
     const target = datasets[datasetIndex]?.points[index];
-    const witness = target && !target.skip ? { ...target, datasetIndex, index } : null;
+    const witness = target && !target.skip ? {
+      ...target, datasetIndex, index, sourceLabel: instance.data.labels[index], sourceValue: datasets[datasetIndex].source[index],
+    } : null;
     if (!witness) throw Error('No visible in-plot data point for native pointer tooltip');
+    if (Number(witness.sourceValue) !== 250000) throw Error('The pinned chart source point n²(500) is no longer 250,000');
     const rect = canvas.getBoundingClientRect();
     return { rect: rect.toJSON(), frame: canvas.parentElement.getBoundingClientRect().toJSON(), width: instance.width, height: instance.height,
       area: { left, right, top, bottom }, scaleInfo, datasets, witness, scroll: [scrollX, scrollY],
