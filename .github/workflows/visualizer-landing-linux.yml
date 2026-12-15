@@ -18,7 +18,7 @@ jobs:
     timeout-minutes: 340
     env:
       VISUALIZER_DRIVER_REF: refs/heads/verify-visualizer-landing-goals
-      VISUALIZER_CANDIDATE: aab291b939e898184a97b7130e37b0a344f7395e
+      VISUALIZER_CANDIDATE: 920047d241153646e8720e846c81950d08c6e2cc
       VISUALIZER_NODE_VERSION: '24.24.0'
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
