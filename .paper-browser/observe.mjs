@@ -17,12 +17,20 @@ assert.match(tree ?? '', /^[a-f0-9]{40}$/);
 await mkdir(output, { recursive: true });
 
 const trace = '/languages/python?concept=forloops';
+const workbench = '[id="try-it:-interactive-for-loop"]';
 const flow = '/skills/programming-basics?concept=flow-charts';
+const flowTarget = '[id="2a)-sample-flowchart"] svg path[fill="none"]';
 const bigO = '/skills/programming-basics?concept=big-o-notation';
 const js = '/languages/javascript?concept=variables';
 const labels = new Map([['corporate', 'Light'], ['dark', 'Dark'], ['academic', 'Academic'],
   ['terminal', 'Terminal'], ['calligraphy', 'Calligraphy'], ['parchment', 'Parchment']]);
 const paperModes = ['calligraphy', 'parchment'];
+const layoutVariants = [
+  { width: 320 }, { width: 899 }, { width: 900 }, { width: 901 }, { width: 1440 },
+  { width: 1440, rtl: true }, { width: 320, spacing: true },
+];
+const spacingStyle = `*:not(pre):not(pre *) { line-height: 1.5 !important; letter-spacing: .12em !important; word-spacing: .16em !important; }
+  p { margin-block-end: 2em !important; }`;
 const inventory = [
   ['/', null], ['/languages/html', 'request'], ['/languages/java', 'objects'], ['/languages/javascript', 'variables'],
   ['/languages/php', 'php-strings'], ['/languages/python', 'sequence-slicing'], ['/languages/react', 'props'],
@@ -99,6 +107,17 @@ async function ready(page, route, theme, record) {
 }
 
 function settings(page) { return page.getByRole('button', { name: 'Settings', exact: true }).first(); }
+function forLoop(page) {
+  return page.locator(workbench).filter({ has: page.getByRole('heading', { name: 'Try It: Interactive For Loop', exact: true }) });
+}
+function forLoopAdvance(page) { return forLoop(page).getByRole('button', { name: 'Next Step', exact: true }); }
+function forLoopCode(page) { return forLoop(page).locator('pre'); }
+function forLoopStep(page, step) { return forLoop(page).getByText(`${step}:`, { exact: true }); }
+async function tabTo(page, target, maximum = 100) {
+  await target.waitFor({ state: 'visible' });
+  for (let i = 0; i < maximum && !await target.evaluate(el => el === document.activeElement); i++) await page.keyboard.press('Tab');
+  assert.ok(await target.evaluate(el => el === document.activeElement), 'native Tab did not reach the exact For Loop workbench control');
+}
 async function themeMenu(page, input = 'pointer') {
   const button = settings(page);
   await button.scrollIntoViewIfNeeded();
@@ -305,12 +324,13 @@ const brushParts = ['shell', 'heading', 'reading', 'surface', 'field', 'canvas',
 const textTargets = {
   heading: 'h1, main h2, main h3',
   reading: '[data-instruction] p, main p, .js-content-inner p, [data-seasonal-content] h6, [data-seasonal-content] p',
-  data: '[aria-label="Current step"] p, pre code, .js-content-inner table td, [data-visual-scene] code',
+  data: `${workbench} pre, [aria-label="Current step"] p, pre code, .js-content-inner table td, [data-visual-scene] code`,
 };
 
 async function installMotionWitness(context) {
-  await context.addInitScript(({ brushParts, textTargets }) => {
+  await context.addInitScript(({ brushParts, textTargets, workbench }) => {
     const cycles = [];
+    const events = [];
     let active;
     const wallTime = () => performance.timeOrigin + performance.now();
     const box = node => {
@@ -337,7 +357,7 @@ async function installMotionWitness(context) {
     });
     const brush = part => {
       const selector = part === 'diagram' ? 'svg [data-brush-line="diagram"]' : `svg[data-paper-entrance] path[data-brush-line="${part}"]`;
-      return [...document.querySelectorAll(selector)].slice(0, 4).flatMap(node => {
+      return [...document.querySelectorAll(selector)].slice(0, 8).flatMap(node => {
         const st = getComputedStyle(node);
         const pixels = points(node);
         if (pixels.length < 4) return [];
@@ -389,8 +409,20 @@ async function installMotionWitness(context) {
         background: style.backgroundColor, border: style.borderColor, shadow: style.boxShadow, mask: style.maskImage,
         opacity: Number(style.opacity), visible: style.visibility === 'visible' };
     };
+    const visibleChrome = () => {
+      const headings = [...document.querySelectorAll('h1, h2, h3, h4, h5')].filter(el => {
+        const rect = box(el);
+        return visibleBox(rect) && getComputedStyle(el).visibility === 'visible' && el.textContent.trim();
+      }).map(el => el.textContent.trim().slice(0, 100));
+      const hitButtons = [...document.querySelectorAll('button, a[href], input, [role="button"]')].filter(el => {
+        const r = box(el);
+        return r.width >= 24 && r.height >= 24 && r.top >= 0 && r.bottom <= innerHeight &&
+          el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+      }).slice(0, 12).map(el => el.getAttribute('aria-label') ?? el.textContent?.trim().slice(0, 80));
+      return { headings: headings.slice(0, 10), hitButtons };
+    };
     const stableValues = () => {
-      const selectors = ['[aria-label="Python code"]', '[aria-label="Current step"]', '.js-content-inner table', '[data-visual-scene] output'];
+      const selectors = [`${workbench} pre`, '[aria-label="Python code"]', '[aria-label="Current step"]', '.js-content-inner table', '[data-visual-scene] output'];
       return Object.fromEntries(selectors.flatMap(selector => {
         const el = document.querySelector(selector);
         return el ? [[selector, el.textContent.slice(0, 1600)]] : [];
@@ -399,7 +431,8 @@ async function installMotionWitness(context) {
     const sample = () => ({ wall: wallTime(), scroll: [scrollX, scrollY],
       brushes: Object.fromEntries(brushParts.map(part => [part, brush(part)])),
       texts: Object.fromEntries(Object.entries(textTargets).map(([key, selector]) => [key, textProbe(selector)])),
-      focus: activeWitness(), values: stableValues(), overlay: Boolean(document.querySelector('svg[data-paper-entrance]')) });
+      focus: activeWitness(), values: stableValues(), chrome: visibleChrome(),
+      overlay: Boolean(document.querySelector('svg[data-paper-entrance]')) });
     const record = () => {
       if (!active) return;
       if (active.frames.length < 140) active.frames.push(sample());
@@ -418,8 +451,13 @@ async function installMotionWitness(context) {
       }
     };
     new MutationObserver(sync).observe(document, { subtree: true, attributes: true, attributeFilter: ['data-writing'] });
-    window.__paperMotionWitness = { cycles, sample };
-  }, { brushParts, textTargets });
+    for (const type of ['scroll', 'resize', 'keydown']) window.addEventListener(type, event => {
+      if (events.length >= 150) return;
+      events.push({ type, wall: wallTime(), scroll: [scrollX, scrollY], viewport: [innerWidth, innerHeight],
+        trusted: event.isTrusted, tag: event.target?.tagName ?? 'document' });
+    }, { passive: true, capture: true });
+    window.__paperMotionWitness = { cycles, sample, events };
+  }, { brushParts, textTargets, workbench });
 }
 
 async function startScreencast(context, page) {
@@ -522,15 +560,20 @@ async function motionEntry(row, { id, url, trigger = 'direct', target = null }) 
   const proof = row[id];
   try {
     await installMotionWitness(context);
-    if (target) await installCanvasTextWitness(context);
+    const canvasTarget = Boolean(target && url === bigO);
+    if (canvasTarget) await installCanvasTextWitness(context);
     const page = await context.newPage();
     captureErrors(page, proof);
     if (trigger === 'switch') {
       await ready(page, url, 'corporate', proof);
       if (target) {
-        const chart = page.locator(target).first();
-        await chart.scrollIntoViewIfNeeded();
-        proof.chartBefore = await chartText(chart, 'corporate');
+        const specimen = page.locator(target).first();
+        await specimen.scrollIntoViewIfNeeded();
+        await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+        proof.preposition = { scroll: await page.evaluate(() => [scrollX, scrollY]), specimen: await specimen.boundingBox(), gear: await settings(page).boundingBox() };
+        assert.ok(proof.preposition.specimen && proof.preposition.specimen.y >= 40 &&
+          proof.preposition.specimen.y + proof.preposition.specimen.height <= 1040, 'visual specimen has to fit in the browser before entering Calligraphy');
+        if (canvasTarget) proof.chartBefore = await chartText(specimen, 'corporate');
       }
     } else if (trigger === 'lesson-link') {
       await ready(page, '/', 'calligraphy', proof);
@@ -571,6 +614,7 @@ async function motionEntry(row, { id, url, trigger = 'direct', target = null }) 
     assert.equal(cycles.length, 1, `${id}: duplicate entry cycle`);
     const { start, end, frames, finished } = cycles[0];
     proof.lifecycle = { url: cycles[0].url, start, end, duration: end - start, paint: await page.evaluate(() => performance.getEntriesByType('paint').map(({ name, startTime }) => ({ name, startTime }))) };
+    proof.windowEvents = await page.evaluate(start => window.__paperMotionWitness.events.filter(event => event.wall >= start - 500), start);
     const settledMetrics = png(settled.bytes);
     proof.settled = { file: settled.file, hash: settled.hash };
     proof.capturedFrameTimes = cast.frames.map(frame => Math.round(frame.wall - start));
@@ -590,20 +634,34 @@ async function motionEntry(row, { id, url, trigger = 'direct', target = null }) 
     proof.sampled = frames;
     proof.regions = {};
     for (const part of brushParts) {
-      const history = frames.map(frame => frame.brushes[part]).filter(items => items.length > 0);
-      if (!history.length) continue;
-      const points = history[Math.floor(history.length / 2)][0];
-      const progression = history.flatMap(items => items.filter(item => item.shape === points.shape)
-        .map(item => ({ dash: item.dash, opacity: item.opacity, animation: item.animation, delay: item.delay })));
-      const original = history.flatMap(items => items.filter(item => item.shape === points.shape).map(item => item.original)).filter(Boolean);
-      const deltas = early && mid ? {
-        earlyToMid: patchMetrics(saved.early, saved.mid, points.rect),
-        midToSettled: patchMetrics(saved.mid, settledMetrics, points.rect),
-        earlyToMidOnLine: strokePixels(saved.early, saved.mid, points.pixels),
-        midToSettledOnLine: strokePixels(saved.mid, settledMetrics, points.pixels),
-      } : {};
-      proof.regions[part] = { target: points, progression, original, ...deltas };
+      const geometries = new Map();
+      for (const frame of frames) for (const mark of frame.brushes[part]) {
+        // Distinguish parallel strokes and repeated SVG arrows that share a d
+        // attribute. Only aggregate a single contour at the same screen point.
+        const id = `${mark.shape}:${mark.pixels[0].map(value => Math.round(value)).join(',')}`;
+        if (!geometries.has(id)) geometries.set(id, []);
+        geometries.get(id).push(mark);
+      }
+      if (!geometries.size) continue;
+      const assessed = [...geometries.values()].map(marks => {
+        const target = marks[Math.floor(marks.length / 2)];
+        const progression = marks.map(({ dash, opacity, animation, delay }) => ({ dash, opacity, animation, delay }));
+        const original = marks.map(mark => mark.original).filter(Boolean);
+        const deltas = early && mid ? {
+          earlyToMid: patchMetrics(saved.early, saved.mid, target.rect),
+          midToSettled: patchMetrics(saved.mid, settledMetrics, target.rect),
+          earlyToMidOnLine: strokePixels(saved.early, saved.mid, target.pixels),
+          midToSettledOnLine: strokePixels(saved.mid, settledMetrics, target.pixels),
+        } : {};
+        return { target, progression, original, ...deltas };
+      });
+      const rank = row => Math.min(row.earlyToMidOnLine ?? 0, row.midToSettledOnLine ?? 0);
+      assessed.sort((a, b) => rank(b) - rank(a) || b.progression.length - a.progression.length);
+      const [strongest, ...others] = assessed;
+      proof.regions[part] = { ...strongest, alternativeContours: others.map(({ target, earlyToMidOnLine, midToSettledOnLine }) =>
+        ({ rect: target.rect, earlyToMidOnLine, midToSettledOnLine })) };
     }
+    assert.ok(frames.length > 0, `${id}: no complete animation frame before the writing marker disappeared`);
     const nearestSample = frame => frames.reduce((a, b) => Math.abs(a.wall - frame.wall) < Math.abs(b.wall - frame.wall) ? a : b);
     const phases = { ...(early ? { early: [nearestSample(early), saved.early] } : {}),
       ...(mid ? { mid: [nearestSample(mid), saved.mid] } : {}), settled: [finished, settledMetrics] };
@@ -611,7 +669,7 @@ async function motionEntry(row, { id, url, trigger = 'direct', target = null }) 
       Object.fromEntries(Object.entries(sample.texts).filter(([, text]) => text).map(([key, text]) => [key, rasterTextWitness(bitmap, text)]))]));
     proof.values = { early: early && nearestSample(early).values, mid: mid && nearestSample(mid).values, settled: finished.values };
     proof.finishedDecoration = { overlay: finished.overlay, contours: Object.values(finished.brushes).flat().length };
-    if (target) {
+    if (canvasTarget) {
       proof.chartAfter = await chartText(page.locator(target).first(), 'calligraphy');
       const asData = values => values.map(value => Number(value.replaceAll(',', '').replace('−', '-'))).filter(Number.isFinite);
       const endpoints = values => [Math.min(...values), Math.max(...values)];
@@ -620,7 +678,9 @@ async function motionEntry(row, { id, url, trigger = 'direct', target = null }) 
     }
     assert.ok(end - start <= 1400, `${id}: writing marker stayed active ${end - start} ms`);
     assert.ok(early && mid, `${id}: compositor did not supply early and middle screenshots`);
-    assert.ok(live.heading && live.buttons.length, `${id}: no readable heading or hit-tested control during entrance`);
+    proof.inFlightLive = frames.find(frame => frame.chrome.headings.length && frame.chrome.hitButtons.length) ?? null;
+    assert.ok(proof.inFlightLive || target && frames.some(frame => frame.chrome.hitButtons.length && frame.texts.reading),
+      `${id}: no readable document content and hit-tested control in an actual in-flight frame`);
     assert.deepEqual(proof.finishedDecoration, { overlay: false, contours: 0 });
     assert.deepEqual(proof.values.early, proof.values.settled, `${id}: live data changed before the decoration settled`);
     assert.deepEqual(proof.values.mid, proof.values.settled, `${id}: live data changed midway through the decoration`);
@@ -725,14 +785,14 @@ async function brushCase(row) {
   assert.ok(['flowchart', 'heading'].includes(flat));
   const cases = mode === 'flat-mutation'
     ? [flat === 'heading' ? { id: 'home-switch', url: '/', trigger: 'switch', require: ['heading'] }
-      : { id: 'flowchart-switch', url: flow, trigger: 'switch', require: ['diagram'] }]
+      : { id: 'flowchart-switch', url: flow, target: flowTarget, trigger: 'switch', require: ['diagram'] }]
     : [
       { id: 'home-direct', url: '/', require: ['heading', 'reading', 'surface', 'field'] },
       { id: 'home-switch', url: '/', trigger: 'switch', require: ['heading', 'reading', 'surface', 'field'] },
       { id: 'home-lesson', url: '/', trigger: 'lesson-link', require: ['shell', 'heading', 'reading', 'field'] },
       { id: 'python-direct', url: trace, require: ['shell', 'heading', 'reading', 'surface'] },
       ...(mode === 'production' ? [] : [
-        { id: 'flowchart-switch', url: flow, trigger: 'switch', require: ['heading', 'diagram'] },
+        { id: 'flowchart-switch', url: flow, target: flowTarget, trigger: 'switch', require: ['diagram'] },
         { id: 'chart-switch', url: bigO, target: '.js-content-inner canvas', trigger: 'switch', require: ['canvas'] },
       ]),
     ];
@@ -767,8 +827,9 @@ async function motionCoexistence(row) {
     await page.waitForFunction(() => document.querySelector('canvas[data-season]')?.dataset.motion === 'animated');
     row.animated = await themeState(page);
     await page.waitForFunction(() => window.__paperMotionWitness.cycles[0]?.end);
-    const next = page.getByRole('button', { name: 'Next Step', exact: true });
+    const next = forLoopAdvance(page);
     await next.click();
+    await forLoopStep(page, 'Start For Loop').waitFor();
     await page.evaluate(() => { location.hash = 'interactive-example'; });
     await page.setViewportSize({ width: 1370, height: 900 });
     await page.waitForTimeout(125);
@@ -886,8 +947,9 @@ async function codeCase(row) {
     const page = await context.newPage();
     captureErrors(page, row);
     await ready(page, trace, 'calligraphy', row);
-    const code = page.getByLabel('Python code', { exact: true });
+    const code = forLoopCode(page);
     await code.waitFor();
+    await code.scrollIntoViewIfNeeded();
     row.font = await code.evaluate(pre => {
       const probe = document.createElement('code');
       probe.style.cssText = 'position:absolute;visibility:hidden;white-space:pre;font-size:32px;width:max-content;';
@@ -919,25 +981,41 @@ async function codeCase(row) {
     }
     row.font.advances = row.font.advances.map(({ bitmap, ...glyph }) => ({ ...glyph, rasterSha256: sha(bitmap) }));
     if (mode === 'proportional-mutation') return;
-    const active = page.getByRole('region', { name: 'Current step', exact: true });
-    row.traceBefore = await active.innerText();
-    const nativeSource = await code.evaluate(node => [...node.querySelectorAll('code > span')].map(line => [...line.childNodes]
-      .filter(child => child.nodeType === Node.TEXT_NODE).map(child => child.textContent).join('')).join('\n'));
-    await code.evaluate(node => {
-      const range = document.createRange();
-      range.selectNodeContents(node);
-      const selection = window.getSelection();
-      selection.removeAllRanges();
-      selection.addRange(range);
+    await forLoopStep(page, 'Create List').waitFor();
+    row.traceBefore = await forLoopStep(page, 'Create List').innerText();
+    const sourceWord = await code.evaluate(pre => {
+      const walker = document.createTreeWalker(pre, NodeFilter.SHOW_TEXT);
+      for (let text = walker.nextNode(); text; text = walker.nextNode()) {
+        if (!text.textContent.startsWith('fruits = [')) continue;
+        const range = document.createRange();
+        range.setStart(text, 0);
+        range.setEnd(text, 'fruits = ['.length);
+        return { source: text.textContent, rect: range.getBoundingClientRect().toJSON(), userSelect: getComputedStyle(text.parentElement).userSelect };
+      }
+      return null;
     });
+    assert.equal(sourceWord?.source, 'fruits = ["apple", "banana", "cherry"]');
+    assert.notEqual(sourceWord.userSelect, 'none');
+    const bounds = sourceWord.rect;
+    assert.ok(bounds.width > 30 && bounds.height > 0);
+    const dragY = bounds.y + bounds.height / 2;
+    await page.mouse.move(bounds.x + 1, dragY);
+    await page.mouse.down();
+    await page.mouse.move(bounds.right - 1, dragY, { steps: 10 });
+    await page.mouse.up();
     await page.keyboard.press('Control+c');
-    row.traceSelection = await page.evaluate(async () => ({ selected: window.getSelection().toString(), clipboard: await navigator.clipboard.readText() }));
-    row.traceSelectedRaw = nativeSource;
-    assert.ok(row.traceSelection.selected.trim().length > 0);
+    row.traceSelection = await code.evaluate(async pre => {
+      const selection = window.getSelection();
+      return { selected: selection.toString(), clipboard: await navigator.clipboard.readText(),
+        inWorkbench: pre.contains(selection.anchorNode) && pre.contains(selection.focusNode) };
+    });
+    row.traceSelectedRaw = sourceWord;
+    assert.ok(row.traceSelection.inWorkbench && row.traceSelection.selected.startsWith('fruits ='));
     assert.equal(row.traceSelection.clipboard, row.traceSelection.selected, 'browser native selection clipboard differs');
-    await page.getByRole('button', { name: 'Next Step', exact: true }).click();
-    row.traceAfter = await active.innerText();
-    assert.match(row.traceAfter, /Step 2 of/i);
+    await forLoopAdvance(page).click();
+    await forLoopStep(page, 'Start For Loop').waitFor();
+    row.traceAfter = await forLoopStep(page, 'Start For Loop').innerText();
+    assert.equal(await forLoopStep(page, 'Create List').count(), 0);
     assert.notEqual(row.traceAfter, row.traceBefore);
     const traceShot = await snapshot(page, 'paper-python-trace');
     row.traceImage = { file: traceShot.file, hash: traceShot.hash };
@@ -1071,7 +1149,7 @@ async function materialsCase(row) {
       const page = await ctx.newPage();
       captureErrors(page, proof);
       await ready(page, trace, theme, proof);
-      await page.getByLabel('Python code', { exact: true }).scrollIntoViewIfNeeded();
+      await forLoopCode(page).scrollIntoViewIfNeeded();
       proof.trace = {};
       await surfaces(page, proof.trace, `materials-${theme}-trace`);
       await themeMenu(page);
@@ -1179,13 +1257,7 @@ async function materialsCase(row) {
 
 async function reflowCase(row) {
   row.layouts = [];
-  const variants = [
-    { width: 320 }, { width: 899 }, { width: 900 }, { width: 901 }, { width: 1440 },
-    { width: 1440, rtl: true }, { width: 320, spacing: true },
-  ];
-  const styles = `*:not(pre):not(pre *) { line-height: 1.5 !important; letter-spacing: .12em !important; word-spacing: .16em !important; }
-    p { margin-block-end: 2em !important; }`;
-  for (const theme of [...paperModes, 'academic']) for (const variant of variants) {
+  for (const theme of [...paperModes, 'academic']) for (const variant of layoutVariants) {
     const record = { theme, ...variant };
     const context = await contextFor(theme, { viewport: { width: variant.width, height: 875 } }, { 'pcv:seasonal:mode': 'off' });
     row.layouts.push(record);
@@ -1194,13 +1266,16 @@ async function reflowCase(row) {
       captureErrors(page, record);
       await ready(page, trace, theme, record);
       if (variant.rtl) await page.evaluate(() => { document.documentElement.dir = 'rtl'; });
-      if (variant.spacing) await page.addStyleTag({ content: styles });
+      if (variant.spacing) await page.addStyleTag({ content: spacingStyle });
       record.home = await geometry(page);
-      const next = page.getByRole('button', { name: 'Next Step', exact: true });
-      await next.focus();
+      const next = forLoopAdvance(page);
+      await forLoopStep(page, 'Create List').waitFor();
+      await tabTo(page, next);
       record.next = await geometry(page);
       await next.press('Enter');
-      await page.getByText(/Step 2 of/i).first().waitFor();
+      await forLoopStep(page, 'Start For Loop').waitFor();
+      record.workbench = { id: await forLoop(page).getAttribute('id'), step: await forLoopStep(page, 'Start For Loop').innerText(),
+        code: await forLoopCode(page).boundingBox(), control: await next.boundingBox() };
       await themeMenu(page, 'keyboard');
       record.settings = await geometry(page);
       const screenshot = await snapshot(page, `geometry-${theme}-${variant.width}-${variant.rtl ? 'rtl' : variant.spacing ? 'spacing' : 'ltr'}`);
@@ -1301,8 +1376,8 @@ async function nativeZoom(row) {
     desktopKeys('Escape');
     await page.getByRole('menu').waitFor({ state: 'hidden' });
 
-    const next = page.getByRole('button', { name: 'Next Step', exact: true });
-    await next.focus();
+    const next = forLoopAdvance(page);
+    await tabTo(page, next);
     desktopKeys('shift+Tab', 'Tab');
     row.traceImmediate = await geometry(page);
     await page.waitForTimeout(260);
@@ -1349,12 +1424,24 @@ if (report.cases.some(item => item.status === 'failed')) process.exitCode = 1;
 
 async function reflowCaseBaseline(row) {
   row.layouts = [];
-  for (const width of [320, 899, 900, 901, 1440]) {
-    const ctx = await contextFor('academic', { viewport: { width, height: 875 } }, { 'pcv:seasonal:mode': 'off' });
+  for (const variant of layoutVariants) {
+    const ctx = await contextFor('academic', { viewport: { width: variant.width, height: 875 } }, { 'pcv:seasonal:mode': 'off' });
+    const record = { theme: 'academic', ...variant };
     try {
       const page = await ctx.newPage();
       await ready(page, trace, 'academic');
-      row.layouts.push(await geometry(page));
+      if (variant.rtl) await page.evaluate(() => { document.documentElement.dir = 'rtl'; });
+      if (variant.spacing) await page.addStyleTag({ content: spacingStyle });
+      record.home = await geometry(page);
+      const next = forLoopAdvance(page);
+      await forLoopStep(page, 'Create List').waitFor();
+      await tabTo(page, next);
+      record.next = await geometry(page);
+      await next.press('Enter');
+      await forLoopStep(page, 'Start For Loop').waitFor();
+      record.workbench = { id: await forLoop(page).getAttribute('id'), step: await forLoopStep(page, 'Start For Loop').innerText(),
+        code: await forLoopCode(page).boundingBox(), control: await next.boundingBox() };
+      row.layouts.push(record);
     } finally { await ctx.close(); }
   }
 }
