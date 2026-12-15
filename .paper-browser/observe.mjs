@@ -1438,11 +1438,12 @@ async function materialsCase(row) {
         await page.waitForTimeout(100);
         after = await chartState();
       }
+      const textAfter = await chartText(chart, theme);
       const bounds = await chart.boundingBox();
       await chart.hover({ position: { x: bounds.width * .6, y: bounds.height * .5 } });
       const hover = await chartState();
       const brief = ({ bitmap, ...rest }) => ({ ...rest, hash: sha(bitmap) });
-      proof.chart = { before: brief(before), after: brief(after), hover: brief(hover), textBefore, textAfter: await chartText(chart, theme),
+      proof.chart = { before: brief(before), after: brief(after), hover: brief(hover), textBefore, textAfter,
         quadraticBefore, quadraticAfter: await quadratic.isChecked() };
       assert.notEqual(proof.chart.before.hash, proof.chart.after.hash, 'quadratic checkbox did not change canvas paint');
       await surfaces(page, proof.chart, `materials-${theme}-chart`);
