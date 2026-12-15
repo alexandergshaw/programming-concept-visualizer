@@ -1,14 +1,14 @@
 {
-  "candidate": "668392700515de7abf4ef4ec43f3d7f13ea4b93b",
-  "sourceTree": "7b31e0ebf5a7c07e7cd998406037ce2929d3ac30",
-  "mergedCommit": "53e786ba1125a72cac1ec78ec3f08d17ffb43c6f",
+  "candidate": "bcea7315a069d71d52731bfb6ee33cf978c4247a",
+  "sourceTree": "5d77f9a2e395e4b48224ce3e3e786fcaf8943c33",
+  "mergedCommit": "f3979b665293a19ae40c8d8e018c631e56b00753",
   "gitAncestryVerified": true,
   "gitTreeVerified": true,
   "alias": "programming-concept-visualizer.vercel.app",
-  "deploymentId": "dpl_7ByMzW3A3Qsx7B1tGmURSStxfUYo",
+  "deploymentId": "dpl_5FihzUpnNWL3Sfu6DRL8P9FeJgx4",
   "state": "READY",
   "target": "production",
-  "deploymentHost": "programming-concept-visualizer-5yysjxkvh.vercel.app",
-  "commit": "53e786ba1125a72cac1ec78ec3f08d17ffb43c6f",
-  "observedAt": "2026-12-15T15:19:38.861Z"
+  "deploymentHost": "programming-concept-visualizer-9trlzkmok.vercel.app",
+  "commit": "f3979b665293a19ae40c8d8e018c631e56b00753",
+  "observedAt": "2026-12-15T17:22:51.961Z"
 }
