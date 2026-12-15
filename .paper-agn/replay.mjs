@@ -8,9 +8,10 @@ const assert = (condition, message) => { if (!condition) throw new Error(message
 
 export const historicalStateHash = '4ab60f29b3cd4121438e7b53dd4e15f35e8b1ba28f04107d8a66ea1d4725ecd3';
 export const historicalRevision = 93;
-export const addedFontPaths = [
+export const ownerRepairPaths = [
   'public/fonts/RecMonoCasual-Regular-1.085.ttf',
   'public/fonts/Recursive-OFL.txt',
+  'components/common/PythonCodeSnippet.tsx',
   'dispatch-artifacts/paper-modes/implementation-owner.md',
 ];
 export const historicalImplementation = {
@@ -29,8 +30,8 @@ export function validateOwnerNeededArchive(archive, candidate) {
   assert(archive.sourceStateHash === historicalStateHash && archive.sourceRevision === historicalRevision, 'Unexpected original Windows ledger');
   assert(sha256(JSON.stringify(archive.events)) === 'da632c1fc55916ee37057cb2305dd3452a84ac421a1b2a84c2e745f1096f9dc7', 'Historical events do not match the reviewed ledger');
   assert(sha256(JSON.stringify(archive.historicalItem)) === '2cba50b667ff003d98c8fe2de5b6db47fc910554e8c020e282d6244297b8dff7', 'Historical item proposal does not match the reviewed ledger');
-  const expectedItem = { ...archive.historicalItem, affectedPaths: [...archive.historicalItem.affectedPaths, ...addedFontPaths] };
-  assert(JSON.stringify(archive.item) === JSON.stringify(expectedItem), 'Replay scope extends beyond the two authorized font assets');
+  const expectedItem = { ...archive.historicalItem, affectedPaths: [...archive.historicalItem.affectedPaths, ...ownerRepairPaths] };
+  assert(JSON.stringify(archive.item) === JSON.stringify(expectedItem), 'Replay scope extends beyond the approved font and Python startup repair paths');
   assert(JSON.stringify(archive.historicalImplementation) === JSON.stringify(historicalImplementation), 'Historical implementation disposition mismatch');
   assert(JSON.stringify(Object.keys(archive.acceptances).sort()) === JSON.stringify(standardKinds.filter(kind => kind !== 'implementation').sort()), 'Only previously accepted source activities may carry acceptance');
 }
