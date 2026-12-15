@@ -265,7 +265,7 @@ async function assertFocus(locator) {
   assert.ok(await locator.evaluate(el => document.activeElement === el && el.matches(':focus-visible')));
 }
 
-async function inspectVisibleFocus(page, index) {
+async function inspectVisibleFocus(page, index, evidence, allowWheel = false) {
   // Use the actual native radio group and restore the same selection with the reverse arrow.
   const direction = index > 0 ? -1 : 1;
   const outward = direction < 0 ? 'ArrowLeft' : 'ArrowRight';
@@ -279,28 +279,74 @@ async function inspectVisibleFocus(page, index) {
     const face = active instanceof HTMLInputElement ? active.labels[0].querySelector('.goal-face') : active;
     const rect = face.getBoundingClientRect();
     const style = getComputedStyle(face);
-    const extent = Math.max(0, parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset));
+    const width = parseFloat(style.outlineWidth);
+    const offset = parseFloat(style.outlineOffset);
+    const extent = Math.max(0, width + offset);
     const outline = [rect.left - extent, rect.top - extent, rect.right + extent, rect.bottom + extent];
-    const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+    const center = [rect.left + rect.width / 2, rect.top + rect.height / 2];
+    const ownHit = (x, y) => {
+      const node = document.elementFromPoint(x, y);
+      return node === active || face.contains(node) || Boolean(active.labels?.[0]?.contains(node));
+    };
+    const insetProbe = offset < 0 ? Math.max(1, -offset - width / 2) : 2;
+    const edgeHits = [
+      [center[0], rect.top + insetProbe], [center[0], rect.bottom - insetProbe],
+      [rect.left + insetProbe, center[1]], [rect.right - insetProbe, center[1]],
+    ].map(([x, y]) => ({ x, y, hit: ownHit(x, y) }));
     return {
-      viewport: [innerWidth, innerHeight], outline, outlineStyle: style.outlineStyle,
+      viewport: [innerWidth, innerHeight], scroll: [scrollX, scrollY], center, outline,
+      outlineStyle: style.outlineStyle,
       outlineWidth: style.outlineWidth, outlineOffset: style.outlineOffset, outsideExtent: extent,
       outlineColor: style.outlineColor, hitSize: [rect.width, rect.height],
       active: document.activeElement === active && active.matches(':focus-visible'),
-      hit: hit === active || face.contains(hit) || Boolean(active.labels?.[0]?.contains(hit)),
+      hit: ownHit(...center), edgeHits,
     };
   });
-  const goal = await focused(radio(page, index));
-  await radio(page, index).press('Tab');
-  const primary = await focused(region(page).getByRole('link', { name: starts[index], exact: true }));
-  for (const witness of [goal, primary]) {
-    assert.ok(witness.active && witness.hit, 'the expected focus target is not visible and hittable');
-    assert.ok(witness.outlineStyle !== 'none' && parseFloat(witness.outlineWidth) >= 1, 'missing visible keyboard outline');
-    assert.ok(witness.outline[0] >= -1 && witness.outline[1] >= -1 &&
-      witness.outline[2] <= witness.viewport[0] + 1 && witness.outline[3] <= witness.viewport[1] + 1,
-    'keyboard outline extends outside the viewport');
+
+  async function prove(label, locator) {
+    let witness = await focused(locator);
+    const receipt = { immediate: witness, wheel: [], settled: witness };
+    evidence[label] = receipt;
+    const fitsHorizontally = () => witness.outline[0] >= -1 && witness.outline[2] <= witness.viewport[0] + 1;
+    const fitsVertically = () => witness.outline[1] >= -1 && witness.outline[3] <= witness.viewport[1] + 1;
+    const hasOutline = () => witness.outlineStyle !== 'none' && parseFloat(witness.outlineWidth) >= 1;
+    assert.ok(witness.active && witness.hit && hasOutline(), `${label} did not receive visible, hittable keyboard focus`);
+    assert.ok(fitsHorizontally(), `${label} focus outline extends outside the viewport horizontally`);
+
+    for (let count = 0; allowWheel && !fitsVertically() && count < 3; count++) {
+      const before = witness;
+      const distance = witness.outline[1] < -1 ? witness.outline[1] - 12 : witness.outline[3] - witness.viewport[1] + 12;
+      const delta = Math.sign(distance) * Math.min(120, Math.ceil(Math.abs(distance)));
+      const [x, y] = witness.center;
+      await page.mouse.move(x, Math.max(1, Math.min(witness.viewport[1] - 1, y)));
+      const action = { delta, before: before.scroll, after: null };
+      receipt.wheel.push(action);
+      // Real wheel input scrolls the document. Do not refocus or move the target with a DOM helper.
+      await page.mouse.wheel(0, delta);
+      await page.waitForFunction(previousY => Math.abs(scrollY - previousY) >= 0.5, before.scroll[1], { timeout: 1200 });
+      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      witness = await focused(locator);
+      action.after = witness.scroll;
+      receipt.settled = witness;
+      assert.equal(witness.scroll[0], before.scroll[0], 'vertical wheel changed horizontal scroll');
+      assert.ok(witness.active && hasOutline(), 'wheel scrolling dropped keyboard focus or its outline');
+    }
+
+    assert.ok(fitsHorizontally() && fitsVertically(), `${label} full focus outline is outside the available viewport`);
+    assert.ok(witness.hit, `${label} settled focus is not hittable`);
+    if (allowWheel) {
+      assert.ok(witness.edgeHits.every(point => point.hit), `${label} has a clipped or occluded edge at native 200% zoom`);
+      const screenshot = join(output, `chrome-native-zoom-200-${label}-focus.png`);
+      execFileSync('import', ['-window', 'root', screenshot]);
+      receipt.screenshot = screenshot;
+    }
   }
-  return { goal, primary, unchangedUrl: sameUrl };
+
+  evidence.unchangedUrl = sameUrl;
+  await prove('goal', radio(page, index));
+  await radio(page, index).press('Tab');
+  await prove('start', region(page).getByRole('link', { name: starts[index], exact: true }));
+  assert.equal(page.url(), sameUrl, 'scrolling or moving focus navigated away from the goal selector');
 }
 
 async function go(page, link, path, title) {
@@ -397,7 +443,8 @@ try {
         row.geometry = await geometry(page);
         assert.equal(row.geometry.css[0], width, 'fixture did not use the requested CSS viewport');
         assertGeometry(row.geometry, width >= 900);
-        row.focusVisibility = await inspectVisibleFocus(page, 3);
+        row.focusVisibility = {};
+        await inspectVisibleFocus(page, 3, row.focusVisibility);
         await region(page).screenshot({ path: join(output, `landing-${width}.png`) });
       });
     }
@@ -449,7 +496,8 @@ if (!production && process.env.BROWSER_NATIVE_ZOOM === '1') {
       assert.ok(Math.abs(row.zoom200.css[0] * 2 - row.baseZoom.css[0]) <= 3);
       assert.ok(row.zoom200.css[0] < 900, 'the native 200% desktop zoom did not exercise stacked tracks');
       assertGeometry(row.zoom200, row.zoom200.css[0] >= 900);
-      row.focusVisibility = await inspectVisibleFocus(page, 0);
+      row.focusVisibility = {};
+      await inspectVisibleFocus(page, 0, row.focusVisibility, true);
       await region(page).screenshot({ path: join(output, 'landing-native-zoom-200.png') });
       ui('alt+f');
       execFileSync('import', ['-window', 'root', join(output, 'chrome-native-zoom-200.png')]);
