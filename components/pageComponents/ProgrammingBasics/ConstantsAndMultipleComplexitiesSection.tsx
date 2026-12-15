@@ -1,5 +1,7 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import StepThroughCodeAnimation from '../JavaScript/StepThroughCodeAnimation';
+import { useThemePreference } from '../../common/settings';
+import { useThemeColors } from '../../landing/useThemeColors';
 import { Line } from 'react-chartjs-2';
 import {
     Chart as ChartJS,
@@ -29,6 +31,39 @@ const chartOptions = {
 };
 
 const ConstantsAndMultipleComplexitiesSection = () => {
+    const [theme] = useThemePreference();
+    const colors = useThemeColors();
+    const [inkFont, setInkFont] = useState<string>();
+    const paper = theme === 'calligraphy' || theme === 'parchment';
+    const seriesColor = (token: '--info' | '--danger' | '--warning' | '--success') => paper ? colors[token] : `var(${token})`;
+
+    useEffect(() => {
+        if (theme !== 'calligraphy' || !document.fonts) return;
+        let active = true;
+        void document.fonts.ready.then(() => {
+            if (active) setInkFont(getComputedStyle(document.body).getPropertyValue('--font-kalam').trim());
+        });
+        return () => { active = false; };
+    }, [theme]);
+
+    const family = theme === 'calligraphy' && inkFont ? inkFont : undefined;
+    const axisInk = paper ? {
+        ticks: { color: colors['--ink'], font: family ? { family } : undefined },
+        grid: { color: colors['--line'] },
+    } : {};
+    const titleInk = paper ? { color: colors['--ink'], font: family ? { family } : undefined } : {};
+    const paperChartOptions = paper ? {
+        ...chartOptions,
+        plugins: {
+            ...chartOptions.plugins,
+            legend: { ...chartOptions.plugins.legend, labels: titleInk },
+        },
+        scales: {
+            x: { ...chartOptions.scales.x, ...axisInk, title: { ...chartOptions.scales.x.title, ...titleInk } },
+            y: { ...chartOptions.scales.y, ...axisInk, title: { ...chartOptions.scales.y.title, ...titleInk } },
+        },
+    } : chartOptions;
+
     // State for multipliers and toggles
     const [customMultiplier] = useState<number>(2);
     const [selectedMultipliers, setSelectedMultipliers] = useState<number[]>([1, 2, 5]);
@@ -57,7 +92,7 @@ const ConstantsAndMultipleComplexitiesSection = () => {
             ...selectedMultipliers.map(m => ({
                 label: `${m}n`,
                 data: chartLabels.map(n => m * n),
-                borderColor: 'var(--info)',
+                borderColor: seriesColor('--info'),
                 backgroundColor: 'rgba(25, 118, 210, 0.1)',
                 tension: 0.2,
                 borderWidth: 2,
@@ -66,7 +101,7 @@ const ConstantsAndMultipleComplexitiesSection = () => {
                 ? [{
                     label: 'n²',
                     data: chartLabels.map(n => n * n),
-                    borderColor: 'var(--danger)',
+                    borderColor: seriesColor('--danger'),
                     backgroundColor: 'rgba(229, 57, 53, 0.1)',
                     tension: 0.2,
                     borderWidth: 2,
@@ -75,7 +110,7 @@ const ConstantsAndMultipleComplexitiesSection = () => {
                 ? [{
                     label: 'log n',
                     data: chartLabels.map(n => n > 0 ? Math.log2(n) : 0),
-                    borderColor: 'var(--warning)',
+                    borderColor: seriesColor('--warning'),
                     backgroundColor: 'rgba(255, 152, 0, 0.1)',
                     tension: 0.2,
                     borderWidth: 2,
@@ -175,7 +210,7 @@ const ConstantsAndMultipleComplexitiesSection = () => {
                             <span style={{ color: 'var(--warning)' }}>Logarithmic (log n)</span>
                         </label>
                     </div>
-                    <Line data={chartDataWithShapes} options={chartOptions} height={260} />
+                    <Line data={chartDataWithShapes} options={paperChartOptions} height={260} />
                     <div style={{ color: 'var(--ink)', fontSize: 14, marginTop: 8 }}>
                         <div>
                             <b>What do you notice?</b>
@@ -298,7 +333,7 @@ const ConstantsAndMultipleComplexitiesSection = () => {
                                     ? [{
                                         label: 'n',
                                         data: chartLabels,
-                                        borderColor: 'var(--info)',
+                                        borderColor: seriesColor('--info'),
                                         backgroundColor: 'rgba(25, 118, 210, 0.1)',
                                         tension: 0.2,
                                     }] : []),
@@ -306,7 +341,7 @@ const ConstantsAndMultipleComplexitiesSection = () => {
                                     ? [{
                                         label: 'n²',
                                         data: chartLabels.map(n => n * n),
-                                        borderColor: 'var(--danger)',
+                                        borderColor: seriesColor('--danger'),
                                         backgroundColor: 'rgba(229, 57, 53, 0.1)',
                                         tension: 0.2,
                                     }] : []),
@@ -314,7 +349,7 @@ const ConstantsAndMultipleComplexitiesSection = () => {
                                     ? [{
                                         label: 'n + n²',
                                         data: chartLabels.map(n => n + n * n),
-                                        borderColor: 'var(--success)',
+                                        borderColor: seriesColor('--success'),
                                         backgroundColor: 'rgba(67, 160, 71, 0.1)',
                                         borderDash: [8, 4],
                                         tension: 0.2,
@@ -322,15 +357,15 @@ const ConstantsAndMultipleComplexitiesSection = () => {
                             ],
                         }}
                         options={{
-                            ...chartOptions,
+                            ...paperChartOptions,
                             scales: {
-                                ...chartOptions.scales,
+                                ...paperChartOptions.scales,
                                 x: {
-                                    ...chartOptions.scales.x,
+                                    ...paperChartOptions.scales.x,
                                     max: multiXAxisMax === '' ? undefined : multiXAxisMax,
                                 },
                                 y: {
-                                    ...chartOptions.scales.y,
+                                    ...paperChartOptions.scales.y,
                                     max: multiYAxisMax === '' ? undefined : multiYAxisMax,
                                 },
                             },

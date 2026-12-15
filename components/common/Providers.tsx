@@ -1,9 +1,11 @@
 'use client';
 
-import { ReactNode, useEffect } from 'react';
+import { ReactNode, Suspense, useEffect } from 'react';
 import { ThemeProvider, createTheme, CssBaseline, type Theme } from '@mui/material';
 import { useThemePreference, type ThemePreference } from './settings';
 import SeasonalView from '../seasonal/SeasonalView';
+import PaperArtwork from '../appearance/PaperArtwork';
+import { createPaperThemes } from '../appearance/paperThemes';
 
 // Shared across every theme: flat buttons, no Paper gradient.
 const sharedComponents = {
@@ -117,6 +119,7 @@ const THEMES: Record<ThemePreference, Theme> = {
   dark: darkTheme,
   academic: academicTheme,
   terminal: terminalTheme,
+  ...createPaperThemes(sharedComponents, SANS),
 };
 
 export default function Providers({
@@ -139,6 +142,7 @@ export default function Providers({
   return (
     <ThemeProvider theme={theme}>
       <CssBaseline />
+      {themePreference === 'calligraphy' && <Suspense fallback={null}><PaperArtwork /></Suspense>}
       <SeasonalView dark={theme.palette.mode === 'dark'}>{children}</SeasonalView>
     </ThemeProvider>
   );

@@ -23,7 +23,15 @@ export function getThemePreference(): ThemePreference {
   if (typeof window === 'undefined') return DEFAULT_THEME;
   if (sessionTheme) return sessionTheme;
   try {
-    return normalizeTheme(window.localStorage.getItem(THEME_KEY));
+    const stored = window.localStorage.getItem(THEME_KEY);
+    if (stored !== null) return normalizeTheme(stored);
+  } catch {
+    // Storage can be blocked independently of the preference cookie.
+  }
+  try {
+    const cookie = document.cookie.split(';').map(entry => entry.trim())
+      .find(entry => entry.startsWith(`${THEME_COOKIE}=`));
+    return normalizeTheme(cookie?.slice(THEME_COOKIE.length + 1));
   } catch {
     return DEFAULT_THEME;
   }

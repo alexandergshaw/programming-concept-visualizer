@@ -4,7 +4,7 @@ import { join } from 'path';
 /**
  * Contract tests for the CSS-variable theme layer in src/app/globals.css.
  *
- * These guard the invariants that make the four themes work:
+ * These guard the invariants shared by the appearance themes:
  *  - every theme overrides the same set of tokens (no token defined for one
  *    theme but forgotten in another);
  *  - :root (the Light default) defines every token, so nothing is undefined;
@@ -13,6 +13,8 @@ import { join } from 'path';
 
 const REPO_ROOT = join(__dirname, '..', '..', '..');
 const GLOBALS = readFileSync(join(REPO_ROOT, 'src', 'app', 'globals.css'), 'utf8');
+const PAPER_CSS = readFileSync(join(REPO_ROOT, 'src', 'app', 'paper-modes.css'), 'utf8');
+const APP_CSS = `${GLOBALS}\n${PAPER_CSS}`;
 
 // The semantic palette every theme must define. (--background/--foreground are
 // derived aliases that only live in :root.)
@@ -36,7 +38,10 @@ const THEME_SELECTORS: Record<string, string> = {
   academic: '[data-theme="academic"]',
   dark: '[data-theme="dark"]',
   terminal: '[data-theme="terminal"]',
+  calligraphy: "[data-theme='calligraphy']",
+  parchment: "[data-theme='parchment']",
 };
+const OVERRIDE_THEMES = Object.keys(THEME_SELECTORS).filter((theme) => theme !== 'root');
 
 function escapeRegExp(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -44,7 +49,7 @@ function escapeRegExp(s: string): string {
 
 /** Body of the first rule matching `selector { ... }` (token blocks are flat). */
 function ruleBody(selector: string): string {
-  const m = GLOBALS.match(new RegExp(escapeRegExp(selector) + '\\s*\\{([^}]*)\\}'));
+  const m = APP_CSS.match(new RegExp('^' + escapeRegExp(selector) + '\\s*\\{([^}]*)\\}', 'm'));
   return m ? m[1] : '';
 }
 
@@ -58,7 +63,7 @@ function tokenValue(selector: string, token: string): string | undefined {
 }
 
 describe('globals.css theme tokens', () => {
-  it('defines all four theme blocks', () => {
+  it('defines all six theme blocks', () => {
     for (const [name, sel] of Object.entries(THEME_SELECTORS)) {
       expect({ name, hasTokens: tokensDefinedIn(sel).size > 0 }).toEqual({ name, hasTokens: true });
     }
@@ -72,7 +77,7 @@ describe('globals.css theme tokens', () => {
     expect(root.has('foreground')).toBe(true);
   });
 
-  it.each(['academic', 'dark', 'terminal'])(
+  it.each(OVERRIDE_THEMES)(
     'theme "%s" overrides exactly the required token set (parity with the others)',
     (theme) => {
       const defined = tokensDefinedIn(THEME_SELECTORS[theme]);
@@ -82,17 +87,14 @@ describe('globals.css theme tokens', () => {
     },
   );
 
-  it('the three theme overrides define an identical set of tokens', () => {
+  it('all theme overrides define an identical set of tokens', () => {
     const academic = [...tokensDefinedIn(THEME_SELECTORS.academic)].sort();
-    const dark = [...tokensDefinedIn(THEME_SELECTORS.dark)].sort();
-    const terminal = [...tokensDefinedIn(THEME_SELECTORS.terminal)].sort();
-    expect(dark).toEqual(academic);
-    expect(terminal).toEqual(academic);
+    for (const theme of OVERRIDE_THEMES) expect([...tokensDefinedIn(THEME_SELECTORS[theme])].sort()).toEqual(academic);
   });
 
   it('every token in a theme block is also defined in :root', () => {
     const root = tokensDefinedIn(':root');
-    for (const theme of ['academic', 'dark', 'terminal']) {
+    for (const theme of OVERRIDE_THEMES) {
       const orphans = [...tokensDefinedIn(THEME_SELECTORS[theme])].filter((t) => !root.has(t));
       expect({ theme, orphans }).toEqual({ theme, orphans: [] });
     }
@@ -111,14 +113,14 @@ describe('globals.css theme tokens', () => {
   });
 
   it('themes actually differ — key surface/text tokens are distinct per theme', () => {
-    const papers = ['root', 'academic', 'dark', 'terminal'].map((k) =>
+    const papers = Object.keys(THEME_SELECTORS).map((k) =>
       tokenValue(THEME_SELECTORS[k], 'paper'),
     );
-    const inks = ['root', 'academic', 'dark', 'terminal'].map((k) =>
+    const inks = Object.keys(THEME_SELECTORS).map((k) =>
       tokenValue(THEME_SELECTORS[k], 'ink'),
     );
-    expect(new Set(papers).size).toBe(4);
-    expect(new Set(inks).size).toBe(4);
+    expect(new Set(papers).size).toBe(6);
+    expect(new Set(inks).size).toBe(6);
   });
 });
 
@@ -126,7 +128,14 @@ describe('globals.css theme tokens', () => {
 
 // next/font injects font variables. TableOfContents can set a local offset with
 // a stylesheet fallback. Neither is a theme color token.
-const EXTERNAL_VARS = new Set(['font-geist-sans', 'font-geist-mono', 'font-serif', 'topic-section-offset']);
+const layout = readFileSync(join(REPO_ROOT, 'src', 'app', 'layout.tsx'), 'utf8');
+const paperArtwork = readFileSync(join(REPO_ROOT, 'components', 'appearance', 'PaperArtwork.tsx'), 'utf8');
+const IMPORTED_FONTS = [...layout.matchAll(/variable:\s*['"]--([\w-]+)['"]/g)].map((match) => match[1]);
+const PAPER_ONLY_VARS = new Set([
+  ...[...PAPER_CSS.matchAll(/--([\w-]+)\s*:/g)].map((match) => match[1]),
+  ...[...paperArtwork.matchAll(/setProperty\(['"]--([\w-]+)['"]/g)].map((match) => match[1]),
+]);
+const EXTERNAL_VARS = new Set([...IMPORTED_FONTS, 'topic-section-offset']);
 
 function walk(dir: string, exts: RegExp): string[] {
   const out: string[] = [];
@@ -156,7 +165,8 @@ describe('theme token references', () => {
       const src = readFileSync(file, 'utf8');
       for (const m of src.matchAll(/var\(\s*--([\w-]+)/g)) {
         const token = m[1];
-        if (!defined.has(token) && !EXTERNAL_VARS.has(token)) {
+        const scopedPaperVar = file === join(REPO_ROOT, 'src', 'app', 'paper-modes.css') && PAPER_ONLY_VARS.has(token);
+        if (!defined.has(token) && !EXTERNAL_VARS.has(token) && !scopedPaperVar) {
           undefinedRefs.push(`${file.replace(REPO_ROOT, '').replace(/\\/g, '/')}: --${token}`);
         }
       }

@@ -7,8 +7,8 @@ import {
 } from '@/components/common/themeConfig';
 
 describe('themeConfig', () => {
-  it('exposes exactly the four supported themes', () => {
-    expect([...THEMES]).toEqual(['corporate', 'dark', 'academic', 'terminal']);
+  it('exposes exactly the six supported themes', () => {
+    expect([...THEMES]).toEqual(['corporate', 'dark', 'academic', 'terminal', 'calligraphy', 'parchment']);
   });
 
   it('has a default theme that is one of the themes', () => {

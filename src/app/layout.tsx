@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Geist, Geist_Mono, Lora } from "next/font/google";
+import { Caveat_Brush, Geist, Geist_Mono, Kalam, Lora, Recursive } from "next/font/google";
 import { cookies } from "next/headers";
 import "./globals.css";
 import { Analytics } from '@vercel/analytics/next';
@@ -22,6 +22,13 @@ const lora = Lora({
   subsets: ["latin"],
   display: "swap",
 });
+
+const brush = Caveat_Brush({ weight: '400', subsets: ['latin'], variable: '--font-caveat-brush', display: 'swap', preload: false });
+const handwriting = Kalam({ weight: ['400', '700'], subsets: ['latin'], variable: '--font-kalam', display: 'swap', preload: false });
+const writingMono = Recursive({ weight: 'variable', axes: ['MONO', 'CASL'], subsets: ['latin'],
+  variable: '--font-recursive', display: 'swap', preload: false });
+
+const writeOnInitialPaint = `if(self===top&&new URLSearchParams(location.search).get('embed')!=='1'&&!matchMedia('(prefers-reduced-motion: reduce)').matches)document.documentElement.dataset.writing='';`;
 
 export const metadata: Metadata = {
   title: "Concept Visuals",
@@ -47,8 +54,9 @@ export default async function RootLayout({
   return (
     <html lang="en" data-theme={initialTheme} suppressHydrationWarning>
       <body
-        className={`${geistSans.variable} ${geistMono.variable} ${lora.variable} antialiased`}
+        className={`${geistSans.variable} ${geistMono.variable} ${lora.variable} ${brush.variable} ${handwriting.variable} ${writingMono.variable} antialiased`}
       >
+        {initialTheme === 'calligraphy' && <script dangerouslySetInnerHTML={{ __html: writeOnInitialPaint }} />}
         <Providers initialTheme={initialTheme}>{children}</Providers>
         <Analytics />
       </body>

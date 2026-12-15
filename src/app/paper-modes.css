@@ -1,0 +1,157 @@
+[data-theme='calligraphy'], [data-theme='parchment'] {
+  --sheet-grain: url('/paper-grain.svg');
+  --ink-writing: var(--font-kalam), 'Segoe Print', cursive;
+  --ink-display: var(--font-caveat-brush), var(--ink-writing);
+  --ink-code: var(--font-recursive), var(--font-geist-mono), monospace;
+}
+
+[data-theme='calligraphy'] {
+  --paper: #f3e8cf;
+  --paper-raised: #faf1de;
+  --paper-sunken: #e9d9b7;
+  --ink: #302522;
+  --ink-soft: #5f473d;
+  --ink-faint: #6e5143;
+  --line: #ceb897;
+  --line-strong: #866d52;
+  --accent: #824135;
+  --accent-strong: #703528;
+  --accent-bg: #efdbc5;
+  --code-bg: #ebdcbe;
+  --code-fg: #322521;
+  --info: #254e61; --info-bg: #e2e8df;
+  --success: #36563f; --success-bg: #e6ead7;
+  --warning: #6d4c21; --warning-bg: #f4e0b7;
+  --danger: #84392e; --danger-bg: #f3dece;
+  --feature: #674664; --feature-bg: #eee0dc;
+  --chrome-bg: var(--sheet-grain), linear-gradient(150deg, #eadabb, #f2e5cb);
+  --chrome-fg: #382a24;
+  --chrome-border: #b99d7c;
+  --scrollbar-thumb: #ad9678;
+}
+
+[data-theme='parchment'] {
+  --paper: #eeebe1;
+  --paper-raised: #f7f3e8;
+  --paper-sunken: #e6e7db;
+  --ink: #333b35;
+  --ink-soft: #4f574e;
+  --ink-faint: #5d6559;
+  --line: #d1d0c1;
+  --line-strong: #767b6b;
+  --accent: #46645e;
+  --accent-strong: #374f4b;
+  --accent-bg: #dbe6dc;
+  --code-bg: #e3e5da;
+  --code-fg: #343e36;
+  --info: #38566a; --info-bg: #e3e8e9;
+  --success: #3f604a; --success-bg: #e2e9dc;
+  --warning: #6c512d; --warning-bg: #eee2ca;
+  --danger: #7d4745; --danger-bg: #eee0d8;
+  --feature: #655571; --feature-bg: #ece6ec;
+  --chrome-bg: var(--sheet-grain), linear-gradient(145deg, #e2e5d9, #eee9d9);
+  --chrome-fg: #343d36;
+  --chrome-border: #b6bcac;
+  --scrollbar-thumb: #a0a697;
+}
+
+:is([data-theme='calligraphy'], [data-theme='parchment']) body::after {
+  content: '';
+  position: fixed;
+  z-index: 1299;
+  inset: 0;
+  background-image: var(--sheet-grain);
+  pointer-events: none;
+}
+
+:is([data-theme='calligraphy'], [data-theme='parchment']) :is(.MuiPaper-root, .MuiPopover-paper, .MuiDialog-paper) {
+  background-image: var(--sheet-grain);
+}
+
+:is([data-theme='calligraphy'], [data-theme='parchment']) .MuiOutlinedInput-root:not(.Mui-error) .MuiOutlinedInput-notchedOutline {
+  border-color: var(--line-strong);
+}
+
+:is([data-theme='calligraphy'], [data-theme='parchment']) .MuiOutlinedInput-root.Mui-focused:not(.Mui-error) .MuiOutlinedInput-notchedOutline {
+  border-color: var(--accent-strong);
+}
+
+:is([data-theme='calligraphy'], [data-theme='parchment']) ::selection {
+  background: var(--accent-bg);
+  color: var(--ink);
+}
+
+[data-theme='calligraphy'] body :where(*:not(svg *)) {
+  font-family: var(--ink-writing) !important;
+}
+
+[data-theme='calligraphy'] body :is(h1, h2, h3, h4, h5, h6, .MuiDialogTitle-root) {
+  font-family: var(--ink-display) !important;
+  font-weight: 400;
+  letter-spacing: .012em;
+}
+
+[data-theme='calligraphy'] body :is(pre, code, kbd, samp, textarea, [style*='monospace'], [data-code], [class*='codePane']),
+[data-theme='calligraphy'] body :is(pre, code, kbd, samp, [data-code], [class*='codePane']) :where(*) {
+  font-family: var(--ink-code) !important;
+  font-variation-settings: 'MONO' 1, 'CASL' 0.85;
+  font-variant-ligatures: none;
+  font-feature-settings: 'zero' 1;
+}
+
+[data-theme='calligraphy'] :is(svg text, svg tspan, foreignObject) {
+  font-family: var(--ink-writing) !important;
+}
+
+[data-theme='calligraphy'] :is(main, [data-seasonal-content], [data-visual-scene]) :is(svg:not([class*='MuiSvgIcon']), canvas:not([data-season])) {
+  filter: url('#pcv-brush-edge');
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+@supports (mask-image: linear-gradient(90deg, black, transparent)) {
+  @media (prefers-reduced-motion: no-preference) {
+    html[data-theme='calligraphy'][data-writing] {
+      --calligraphy-mask: linear-gradient(99deg, #000 0 40%, #000e 42%, #0008 47%, #0003 49%, transparent 53%);
+      --calligraphy-entrance: write-in;
+    }
+
+    html[data-theme='calligraphy'][data-writing]:dir(rtl) {
+      --calligraphy-mask: linear-gradient(261deg, #000 0 40%, #000e 42%, #0008 47%, #0003 49%, transparent 53%);
+      --calligraphy-entrance: write-in-rtl;
+    }
+
+    html[data-theme='calligraphy'][data-writing] :is(
+      header, aside, .MuiAppBar-root, h1, h2, h3,
+      [data-instruction], [data-visual-scene], [data-seasonal-shelf], .MuiOutlinedInput-notchedOutline,
+      :is(main, [data-seasonal-content]) :is(svg:not([class*='MuiSvgIcon']), canvas:not([data-season]), pre, p, form, table, button, [role='button'])
+    ) {
+      mask-size: 280% 100%;
+      mask-repeat: no-repeat;
+      animation: var(--calligraphy-entrance) 710ms cubic-bezier(.31, .06, .21, .97) both;
+    }
+
+    html[data-theme='calligraphy'][data-writing] :is(h2, h3, [data-visual-scene], pre) { animation-delay: 105ms; }
+    html[data-theme='calligraphy'][data-writing] :is([data-visual-scene] svg, main canvas:not([data-season])) { animation-delay: 155ms; }
+    html[data-theme='calligraphy'][data-writing] :is(:focus-visible, :focus-within) { animation: none; }
+
+    html[data-theme='calligraphy'][data-writing] [data-brush-line] {
+      animation: ink-line 610ms 110ms cubic-bezier(.29, .07, .22, .98) both;
+    }
+  }
+}
+
+@keyframes write-in {
+  from { mask-image: var(--calligraphy-mask); mask-position: 100% center; }
+  to { mask-image: var(--calligraphy-mask); mask-position: 0 center; }
+}
+
+@keyframes write-in-rtl {
+  from { mask-image: var(--calligraphy-mask); mask-position: 0 center; }
+  to { mask-image: var(--calligraphy-mask); mask-position: 100% center; }
+}
+
+@keyframes ink-line {
+  from { stroke-dasharray: var(--ink-length); stroke-dashoffset: var(--ink-length); }
+  to { stroke-dasharray: var(--ink-length); stroke-dashoffset: 0; }
+}
