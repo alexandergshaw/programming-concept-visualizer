@@ -122,11 +122,12 @@ async function observeInk(page) {
 }
 
 async function registerFrames(page, source, settled, captures, start) {
-  const shortlist = [
+  const mid = captures.filter(frame => frame.at >= start + 250 && frame.at <= start + 675);
+  const shortlist = [...new Set([
     ...captures.filter(frame => frame.at >= start + 12 && frame.at <= start + 220).slice(0, 16),
-    ...captures.filter(frame => frame.at >= start + 250 && frame.at <= start + 675)
-      .sort((a,b) => Math.abs(a.at - start - 410) - Math.abs(b.at - start - 410)).slice(0, 8),
-  ];
+    ...[310, 410, 525, 610].flatMap(goal => [...mid]
+      .sort((a,b) => Math.abs(a.at - start - goal) - Math.abs(b.at - start - goal)).slice(0, 2)),
+  ])];
   const read = await page.evaluate(async ({ source, settled, shortlist }) => {
     async function pixels(data) {
       const img = new Image(); img.src = `data:image/png;base64,${data}`; await img.decode();
@@ -181,13 +182,25 @@ async function rasterDifferences(page, frames, rects) {
         Math.ceil((rect.x + rect.width + 3) * sx), Math.ceil((rect.y + rect.height + 3) * sy)];
       let growing = 0, fading = 0, earlyMiddle = 0;
       const delta = (a,b,index) => Math.max(...[0,1,2].map(c => Math.abs(a.data[index + c] - b.data[index + c])));
-      for (let y = Math.max(0,span[1]); y < Math.min(middle.height,span[3]); y++) for (let x = Math.max(0,span[0]); x < Math.min(middle.width,span[2]); x++) {
-        if (points.length && !points.some(([px,py]) => Math.abs(px * sx - x) <= 2.5 && Math.abs(py * sy - y) <= 2.5)) continue;
+      const measure = (x,y) => {
         const index = (y * middle.width + x) * 4;
         const fromEarly = delta(early,middle,index), fromFinal = delta(middle,settled,index);
         if (fromEarly >= 10) earlyMiddle++;
         if (fromFinal >= 10) fading++;
         if (fromEarly >= 10 && fromFinal >= 10 && delta(early,settled,index) < 8) growing++;
+      };
+      if (points.length) {
+        const visited = new Set();
+        for (const [px,py] of points) {
+          for (let y = Math.max(0,span[1],Math.ceil(py * sy - 2.5)); y <= Math.min(middle.height - 1,span[3] - 1,Math.floor(py * sy + 2.5)); y++) {
+            for (let x = Math.max(0,span[0],Math.ceil(px * sx - 2.5)); x <= Math.min(middle.width - 1,span[2] - 1,Math.floor(px * sx + 2.5)); x++) {
+              const key = y * middle.width + x;
+              if (!visited.has(key)) { visited.add(key); measure(x,y); }
+            }
+          }
+        }
+      } else {
+        for (let y = Math.max(0,span[1]); y < Math.min(middle.height,span[3]); y++) for (let x = Math.max(0,span[0]); x < Math.min(middle.width,span[2]); x++) measure(x,y);
       }
       result[name] = { span, growing, fading, earlyMiddle };
     }
@@ -324,27 +337,60 @@ async function calligraphy(row, url, width, { diagram = false, control = false, 
         'No original native diagram sibling with visibly evolving decorative dash');
     }
     const nearestDOM = at => [...frames].sort((a,b) => Math.abs(a.at - at) - Math.abs(b.at - at))[0];
-    const frame = nearestDOM(middle.at);
-    const earlyDOM = nearestDOM(early.at);
-    assert.ok(frame, 'No in-flight DOM specimen corresponding to middle compositor frame');
     const settledScroll = await page.evaluate(() => [scrollX, scrollY]);
-    assert.ok([earlyDOM, frame].every(item => item.scroll.every((value,i) => Math.abs(value - settledScroll[i]) <= 1)),
-      'DOM and compositor phases are separated by a geometry-changing scroll');
-    const sample = (filter, part) => frame[part].filter(mark => filter(mark) && mark.rect.x >= 0 && mark.rect.y >= 0 &&
-      mark.rect.x + mark.rect.width <= width && mark.rect.y + mark.rect.height <= (width > 500 ? 960 : 900) &&
-      earlyDOM[part].some(earlier => earlier.tag === mark.tag && earlier.part === mark.part && earlier.pass === mark.pass && earlier.png === mark.png &&
-        ['x','y','width','height'].every(key => Math.abs(earlier.rect[key] - mark.rect[key]) <= 1.5))).slice(0, 8);
-    const specimens = { glyph: sample(mark => mark.png, 'paths'), perimeter: sample(mark => closed(mark) && (mark.part === 'surface' || mark.part === 'card'), 'paths'),
-      diagram: diagram ? sample(mark => mark.nativeSibling && mark.points.length === 24, 'diagram') : [] };
-    const indexed = Object.fromEntries(Object.entries(specimens).flatMap(([name, marks]) => marks.map((mark,i) => [`${name}-${i}`, mark])));
-    row.registeredSpecimens = Object.fromEntries(Object.entries(indexed).map(([name, mark]) => [name, { rect: mark.rect, part: mark.part, d: mark.d }]));
-    row.raster = await rasterDifferences(page, [early.data, middle.data, final.toString('base64')], {
-      ...indexed,
-    });
-    for (const name of ['glyph', 'perimeter', ...(diagram ? ['diagram'] : [])]) {
-      assert.ok(Object.entries(row.raster).some(([key, metric]) => key.startsWith(`${name}-`) && metric.growing >= 5 && metric.fading >= 5),
-        `${row.id}: no registered distinct painted ${name} ink during the sweep`);
+    const expectedParts = ['glyph', 'perimeter', ...(diagram ? ['diagram'] : [])];
+    row.rasterTrials = [];
+    row.rasterWitnesses = {};
+    row.raster = {};
+    row.registeredSpecimens = {};
+    // Use the same predeclared early and middle windows. Sample a bounded spread
+    // across both so one fully drawn/stale compositor image cannot decide the
+    // verdict. Never combine pixel counts from different phase pairs.
+    const earlyFrames = [...new Set([early, nearest(35,12,220), nearest(155,12,220)].filter(Boolean))];
+    const middleFrames = [...new Set([middle, nearest(310,250,675), nearest(525,250,675), nearest(610,250,675)].filter(Boolean))];
+    const pairIndexes = [[0,0],[0,1],[1,1],[1,2],[2,2],[0,3],[1,0],[2,3]];
+    const seen = new Set();
+    for (const [ei,mi] of pairIndexes) {
+      const a = earlyFrames[ei], b = middleFrames[mi];
+      if (!a || !b || seen.has(`${a.at},${b.at}`)) continue;
+      seen.add(`${a.at},${b.at}`);
+      const nearEarly = nearestDOM(a.at), frame = nearestDOM(b.at);
+      if (!nearEarly || !frame) continue;
+      const earlyDistanceMs = Math.abs(nearEarly.at - a.at), middleDistanceMs = Math.abs(frame.at - b.at);
+      const adjacent = frames.find(item => item !== frame && Math.abs(item.at - frame.at) <= 110);
+      // Screen captures can precede the first in-page geometry sample. In that
+      // case require a second actual sample near the middle to verify stability,
+      // and retain the measured gap instead of labeling it an early DOM sample.
+      const stable = earlyDistanceMs <= 95 ? nearEarly : adjacent;
+      if (!stable || middleDistanceMs > 90 || ![stable, frame].every(item =>
+        item.scroll.every((value,i) => Math.abs(value - settledScroll[i]) <= 1))) continue;
+      const sample = (filter, part) => frame[part].filter(mark => filter(mark) && mark.rect.x >= 0 && mark.rect.y >= 0 &&
+        mark.rect.x + mark.rect.width <= width && mark.rect.y + mark.rect.height <= (width > 500 ? 960 : 900) &&
+        stable[part].some(earlier => earlier.tag === mark.tag && earlier.part === mark.part && earlier.pass === mark.pass && earlier.png === mark.png &&
+          ['x','y','width','height'].every(key => Math.abs(earlier.rect[key] - mark.rect[key]) <= 1.5))).slice(0, 8);
+      const specimens = { glyph: sample(mark => mark.png, 'paths'), perimeter: sample(mark => closed(mark) && (mark.part === 'surface' || mark.part === 'card'), 'paths'),
+        diagram: diagram ? sample(mark => mark.nativeSibling && mark.points.length === 24, 'diagram') : [] };
+      const indexed = Object.fromEntries(Object.entries(specimens).filter(([name]) => !row.rasterWitnesses[name])
+        .flatMap(([name, marks]) => marks.map((mark,i) => [`${name}-${i}`, mark])));
+      const raster = await rasterDifferences(page, [a.data, b.data, final.toString('base64')], indexed);
+      const trail = { earlyMs: a.at - start, middleMs: b.at - start, earlyDistanceMs, middleDistanceMs,
+        stableDOMMs: stable.at - start, middleDOMMs: frame.at - start, raster };
+      row.rasterTrials.push(trail);
+      for (const name of expectedParts) {
+        if (row.rasterWitnesses[name]) continue;
+        const hit = Object.entries(raster).find(([key, metric]) => key.startsWith(`${name}-`) && metric.growing >= 5 && metric.fading >= 5);
+        if (!hit) continue;
+        const [key, metric] = hit;
+        const mark = indexed[key];
+        row.registeredSpecimens[key] = { rect: mark.rect, part: mark.part, d: mark.d };
+        row.raster[key] = metric;
+        row.rasterWitnesses[name] = { key, trial: row.rasterTrials.length - 1,
+          early: { at: a.at - start, ...await png(`${row.id}-${name}-registered-early.png`, Buffer.from(a.data, 'base64')) },
+          middle: { at: b.at - start, ...await png(`${row.id}-${name}-registered-middle.png`, Buffer.from(b.data, 'base64')) } };
+      }
+      if (expectedParts.every(name => row.rasterWitnesses[name])) break;
     }
+    for (const name of expectedParts) assert.ok(row.rasterWitnesses[name], `${row.id}: no registered distinct painted ${name} ink during the sweep`);
   } finally { await ctx.close(); }
 }
 
