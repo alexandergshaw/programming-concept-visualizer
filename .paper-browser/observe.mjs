@@ -65,6 +65,11 @@ async function observeInk(page) {
       if (now - last < 48) { requestAnimationFrame(tick); return; }
       last = now;
       const overlay = document.querySelector('[data-paper-entrance]');
+      window.__artInk.owners ??= [...document.querySelectorAll('[data-paper-surface]')].map(surface => {
+        const box = surface.getBoundingClientRect();
+        const css = getComputedStyle(surface);
+        return { box: box.toJSON(), radius: parseFloat(css.borderTopLeftRadius), role: surface.getAttribute('role') };
+      }).filter(({ box }) => box.bottom > 0 && box.top < innerHeight && box.right > 0 && box.left < innerWidth);
       const inspect = node => {
         const paint = getComputedStyle(node);
         const rect = node.getBoundingClientRect();
@@ -189,7 +194,7 @@ async function calligraphy(row, url, width, { diagram = false, control = false, 
       row.expectedRed = 'missing closed perimeter and raster glyph stencil';
       return;
     }
-    assert.ok(perimeters.some(mark => mark.part === 'shell'), 'No real curved closed shell perimeter');
+    if (diagram) assert.ok(perimeters.some(mark => mark.part === 'shell'), 'No real curved closed lesson shell perimeter');
     assert.ok(perimeters.some(mark => mark.part === 'surface' || mark.part === 'card'), 'No real curved closed card perimeter');
     assert.ok(perimeters.some(mark => mark.part === 'field' || mark.part === 'control'), 'No real curved closed control perimeter');
     assert.ok(glyphs.some(mark => mark.headingMark && mark.imageLength > 300 && mark.rect.width > 16 && mark.rect.height > 8 &&
@@ -209,6 +214,12 @@ async function calligraphy(row, url, width, { diagram = false, control = false, 
       'Raster heading stencil has no real shaped, antialiased ink on a transparent backing');
     assert.ok(new Set(glyphs.map(mark => mark.clip)).size >= 3, 'Heading image clip did not progress through three computed reveal states');
     assert.ok([...perimeters, ...glyphs].every(mark => mark.hidden === 'true' && mark.pointer === 'none'));
+    if (!diagram) {
+      row.cardOwner = row.ink.owners?.find(({ box, radius }) => radius >= 3 && perimeters.some(({ part, rect }) =>
+        part === 'surface' && Math.abs(rect.x - (box.x + 1.05)) < 1 && Math.abs(rect.y - (box.y + 1.05)) < 1 &&
+        Math.abs(rect.width - (box.width - 2.1)) < 1 && Math.abs(rect.height - (box.height - 2.1)) < 1));
+      assert.ok(row.cardOwner, 'Rounded overlay never traced the measured outer geometry of an actual marked landing card');
+    }
     assert.ok(frames.some(frame => frame.heading?.text && frame.heading.visibility === 'visible' && Number(frame.heading.opacity) >= .99 && frame.heading.mask === 'none'));
     if (diagram) {
       const tracks = frames.flatMap(frame => frame.diagram).filter(mark => mark.nativeSibling && mark.hidden === 'true' && mark.pointer === 'none');
