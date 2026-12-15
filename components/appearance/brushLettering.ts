@@ -1,5 +1,25 @@
 type Run = { text: string; box: DOMRect; style: CSSStyleDeclaration };
 
+function fontFor(style: CSSStyleDeclaration) {
+  return `${style.fontStyle || 'normal'} ${style.fontWeight || '400'} ${style.fontSize} ${style.fontFamily}`;
+}
+
+export function visibleHeadingFonts() {
+  const faces = new Map<string, string>();
+  let visible = 0;
+  for (const heading of document.querySelectorAll<HTMLElement>('h1, h2, h3')) {
+    if (visible >= 8) break;
+    const rect = heading.getBoundingClientRect();
+    if (rect.width <= 0 || rect.bottom <= 0 || rect.top >= innerHeight) continue;
+    visible++;
+    for (const { style, text } of headingRuns(heading)) {
+      const font = fontFor(style);
+      faces.set(font, ((faces.get(font) ?? '') + text).slice(0, 280));
+    }
+  }
+  return faces;
+}
+
 function headingRuns(heading: HTMLElement): Run[] {
   const range = document.createRange();
   if (typeof range.getClientRects !== 'function') return [];
@@ -58,9 +78,15 @@ export function brushLettering(heading: HTMLElement, bounds: DOMRect) {
   if (!context) return null;
   context.scale(density, density);
   context.lineJoin = 'round';
+  let painted = false;
   for (const { text, box, style } of runs) {
     const size = Number.parseFloat(style.fontSize);
-    context.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+    const font = fontFor(style);
+    // Canvas snapshots are fixed pixels. Do not draw a fallback face over the
+    // live heading when its web font is still arriving.
+    if (document.fonts && !document.fonts.check(font, text)) continue;
+    context.font = font;
+    if ('letterSpacing' in context) context.letterSpacing = style.letterSpacing === 'normal' ? '0px' : style.letterSpacing;
     context.direction = style.direction === 'rtl' ? 'rtl' : 'ltr';
     context.textAlign = context.direction === 'rtl' ? 'right' : 'left';
     const metrics = context.measureText(text);
@@ -77,7 +103,8 @@ export function brushLettering(heading: HTMLElement, bounds: DOMRect) {
     context.lineWidth = Math.max(1.1, size * .041);
     context.strokeText(text, 0, 0);
     context.fillText(text, 0, 0);
+    painted = true;
     context.restore();
   }
-  return { source: canvas.toDataURL(), x: left - bounds.left, y: top - bounds.top, width, height };
+  return painted ? { source: canvas.toDataURL(), x: left - bounds.left, y: top - bounds.top, width, height } : null;
 }

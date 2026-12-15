@@ -3,7 +3,7 @@
 import { useEffect, useRef } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { readBrushCorners, roundedBrushPath } from './brushGeometry';
-import { brushLettering } from './brushLettering';
+import { brushLettering, visibleHeadingFonts } from './brushLettering';
 
 const SVG = 'http://www.w3.org/2000/svg';
 const initialPaintWindow = 800;
@@ -180,7 +180,9 @@ export default function PaperArtwork({ calligraphy }: { calligraphy: boolean }) 
     }
     let stopEntrance: (() => void) | undefined;
     let startupTimer: number | undefined;
+    let fontTimer: number | undefined;
     let startupFrame: number | undefined;
+    let cancelled = false;
     const start = () => {
       if (!host.current || motion?.matches) return;
 
@@ -214,19 +216,38 @@ export default function PaperArtwork({ calligraphy }: { calligraphy: boolean }) 
     const queueEntrance = () => {
       startupFrame = window.requestAnimationFrame(startOnFreshFrame);
     };
+    const prepareEntrance = () => {
+      const fonts = document.fonts;
+      if (!fonts) { queueEntrance(); return; }
+      const pending = Array.from(visibleHeadingFonts())
+        .filter(([font, text]) => !fonts.check(font, text));
+      if (!pending.length) { queueEntrance(); return; }
+
+      // On a theme switch the new heading face may have only just been requested.
+      const settle = () => {
+        if (cancelled || fontTimer === undefined) return;
+        window.clearTimeout(fontTimer);
+        fontTimer = undefined;
+        queueEntrance();
+      };
+      fontTimer = window.setTimeout(settle, 750);
+      void Promise.allSettled(pending.map(([font, text]) => fonts.load(font, text))).then(settle);
+    };
     const afterLoad = () => {
-      startupTimer = window.setTimeout(queueEntrance, Math.max(0, initialPaintWindow - performance.now()));
+      startupTimer = window.setTimeout(prepareEntrance, Math.max(0, initialPaintWindow - performance.now()));
     };
     if (document.readyState !== 'complete') {
       window.addEventListener('load', afterLoad, { once: true });
     } else if (performance.now() < initialPaintWindow) {
       afterLoad();
     } else {
-      queueEntrance();
+      prepareEntrance();
     }
     return () => {
+      cancelled = true;
       window.removeEventListener('load', afterLoad);
       if (startupTimer !== undefined) window.clearTimeout(startupTimer);
+      if (fontTimer !== undefined) window.clearTimeout(fontTimer);
       if (startupFrame !== undefined) window.cancelAnimationFrame(startupFrame);
       stopEntrance?.();
     };
