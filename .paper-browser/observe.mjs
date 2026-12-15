@@ -28,18 +28,18 @@ async function run(id, task) {
   console.log(`${result.status}\t${id}${result.error ? `\t${result.error.split('\n')[0]}` : ''}`);
 }
 
-async function context(url, width, motion, season = 'off') {
+async function context(url, width, motion, season = 'off', preserve = false) {
   const ctx = await chrome.newContext({ viewport: { width, height: width > 500 ? 960 : 900 }, timezoneId: 'UTC', reducedMotion: motion });
   await ctx.addCookies([{ name: 'pcv_theme', value: 'corporate', url }]);
-  await ctx.addInitScript(season => {
-    localStorage.setItem('pcv:theme', 'corporate');
-    localStorage.setItem('pcv:seasonal:mode', season);
+  await ctx.addInitScript(({ season, preserve }) => {
+    if (!preserve || !localStorage.getItem('pcv:theme')) localStorage.setItem('pcv:theme', 'corporate');
+    if (!preserve || !localStorage.getItem('pcv:seasonal:mode')) localStorage.setItem('pcv:seasonal:mode', season);
     localStorage.setItem('pcv:seasonal:hemisphere', 'north');
     localStorage.setItem('pcv:seasonal:hint-dismissed', '1');
     window.__artInput = [];
     window.addEventListener('click', event => window.__artInput.push({ trusted: event.isTrusted,
       name: event.target?.closest?.('button, [role=menuitem], [role=menuitemradio], a')?.getAttribute('aria-label') ?? event.target?.textContent?.trim().slice(0, 40) }), true);
-  }, season);
+  }, { season, preserve });
   return ctx;
 }
 
@@ -403,11 +403,85 @@ async function seasonalInteraction(row) {
   } finally { await ctx.close(); }
 }
 
+async function compactCalligraphy(row) {
+  const ctx = await context(origin, 320, 'no-preference', 'animated', true);
+  try {
+    const page = await ctx.newPage();
+    const settings = await open(page, origin);
+    await settings.click();
+    const menu = page.getByRole('menu');
+    const option = menu.getByRole('menuitem', { name: 'Calligraphy', exact: true })
+      .or(menu.getByRole('menuitemradio', { name: 'Calligraphy', exact: true }));
+    await observeInk(page);
+    await option.click();
+    await page.waitForFunction(() => document.documentElement.dataset.theme === 'calligraphy' &&
+      localStorage.getItem('pcv:theme') === 'calligraphy' && document.cookie.includes('pcv_theme=calligraphy'), undefined, { timeout });
+    await menu.waitFor({ state: 'hidden', timeout });
+    await page.waitForFunction(() => window.__artInk.ends.length === 1 && !document.documentElement.hasAttribute('data-writing'), undefined, { timeout });
+    row.selection = await page.evaluate(() => ({ theme: document.documentElement.dataset.theme, inputs: window.__artInput,
+      store: localStorage.getItem('pcv:theme'), cookie: document.cookie.split('; ').find(value => value.startsWith('pcv_theme=')),
+      starts: window.__artInk.starts, ends: window.__artInk.ends }));
+    assert.ok(row.selection.inputs.length >= 2 && row.selection.inputs.slice(-2).every(input => input.trusted));
+
+    await ctx.addInitScript(() => {
+      if (new URL(location.href).searchParams.get('embed') !== '1') return;
+      const selector = '[data-writing], [data-paper-entrance], [data-brush-heading]';
+      const matches = node => node instanceof Element && (node.matches(selector) || node.querySelector(selector));
+      const witness = window.__artCompact = { installedAt: performance.now(), changes: [], initial: Boolean(document.querySelector(selector)) };
+      new MutationObserver(changes => {
+        for (const change of changes) {
+          if (change.type === 'attributes') witness.changes.push({ kind: change.attributeName, at: performance.now() });
+          else if ([...change.addedNodes].some(matches)) witness.changes.push({ kind: 'decorative node', at: performance.now() });
+        }
+      }).observe(document, { subtree: true, childList: true, attributes: true,
+        attributeFilter: ['data-writing', 'data-paper-entrance', 'data-brush-heading'] });
+    });
+    const response = await page.goto(new URL('/languages/python?concept=forloops&embed=1', origin).href,
+      { waitUntil: 'load', timeout: 25000 });
+    assert.equal(response.status(), 200);
+    assert.match(await response.text(), /<html[^>]+data-theme="calligraphy"/i, 'Compact server-rendered theme lost the persisted preference');
+    const seen = await page.evaluate(() => performance.now());
+    const workbench = page.locator('[id="try-it:-interactive-for-loop"]');
+    await workbench.getByRole('heading', { name: 'Try It: Interactive For Loop' }).waitFor({ timeout });
+    const intro = workbench.getByText('Create List:', { exact: true });
+    await intro.waitFor({ timeout });
+    await page.waitForFunction(begin => performance.now() - begin >= 1800, seen, { timeout });
+    const next = workbench.getByRole('button', { name: 'Next Step', exact: true });
+    await next.scrollIntoViewIfNeeded();
+    row.control = await next.evaluate(button => {
+      const rect = button.getBoundingClientRect();
+      return { width: rect.width, height: rect.height, viewport: innerWidth,
+        hit: button.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2)) };
+    });
+    assert.ok(row.control.viewport === 320 && row.control.width >= 24 && row.control.height >= 24 && row.control.hit);
+    await next.click();
+    const advanced = workbench.getByText('Start For Loop:', { exact: true });
+    await advanced.waitFor({ timeout });
+    row.final = await page.evaluate(begin => ({ witness: window.__artCompact, dwellMs: performance.now() - begin,
+      theme: document.documentElement.dataset.theme, mediaReduced: matchMedia('(prefers-reduced-motion: reduce)').matches,
+      persisted: localStorage.getItem('pcv:theme'), seasonal: localStorage.getItem('pcv:seasonal:mode'),
+      active: document.querySelectorAll('[data-writing], [data-paper-entrance], [data-brush-heading]').length,
+      seasonalCanvas: document.querySelectorAll('canvas[data-season]').length, click: window.__artInput.at(-1) }), seen);
+    row.advanced = await advanced.innerText();
+    row.image = await png('ink-compact-320.png', await page.screenshot());
+    assert.ok(row.final.witness && !row.final.witness.initial && row.final.witness.changes.length === 0 && row.final.active === 0 &&
+      row.final.dwellMs >= 1800 && !row.final.mediaReduced && row.final.click.trusted);
+    assert.equal(row.final.theme, 'calligraphy');
+    assert.equal(row.final.persisted, 'calligraphy');
+    assert.equal(row.final.seasonal, 'animated');
+    assert.equal(row.final.seasonalCanvas, 0);
+  } finally { await ctx.close(); }
+}
+
 try {
   await run('ink-1440', row => calligraphy(row, origin, 1440));
   await run('ink-320', row => calligraphy(row, origin, 320));
   await run('ink-flowchart', row => calligraphy(row, origin, 1440, { diagram: true }));
-  await run('ink-reduced', row => calligraphy(row, origin, 1440, { reduce: true }));
+  await run('ink-reduced', async row => {
+    await calligraphy(row, origin, 1440, { reduce: true });
+    row.compact = {};
+    await compactCalligraphy(row.compact);
+  });
   if (baseline) await run('baseline-expected-red', row => calligraphy(row, baseline, 1440, { control: true }));
   for (const season of Object.keys(seasonalDates)) await run(`season-${season}`, row => seasonal(row, season));
   await run('season-winter-still', row => seasonal(row, 'winter', 'still'));
