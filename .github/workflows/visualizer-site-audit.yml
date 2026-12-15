@@ -1,0 +1,26 @@
+name: Temporary Visualizer aesthetic audit
+on:
+  push:
+    branches: [verify-visualizer-landing-goals]
+    paths: [.github/workflows/visualizer-site-audit.yml, '.landing-audit/**']
+permissions:
+  contents: read
+jobs:
+  observe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - run: bash .landing-audit/run.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: site-aesthetic-observations-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/site-audit/public/*
+          retention-days: 1
+          if-no-files-found: error
