@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "candidate": "4367af2ea24797ce3a39c9e732c10d160ebb7083",
+  "sourceTree": "3ab33c2f5a088913652c442c8341244489bf6f86",
+  "mergedCommit": "add850646de9aea47f91c7aff2f8f327edbedfc7",
+  "gitAncestryVerified": true,
+  "gitTreeVerified": true,
+  "observedAt": "2026-12-15T13:02:50.986Z",
+  "alias": "programming-concept-visualizer.vercel.app",
+  "deploymentId": "dpl_6W8xqJBjqkvEz3ppovdx6G5egCFp",
+  "state": "READY",
+  "target": "production",
+  "deploymentHost": "programming-concept-visualizer-ex71nndwe.vercel.app",
+  "commit": "add850646de9aea47f91c7aff2f8f327edbedfc7"
+}
