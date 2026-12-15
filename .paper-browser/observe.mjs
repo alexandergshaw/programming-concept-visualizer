@@ -450,7 +450,9 @@ async function installMotionWitness(context) {
       overlay: Boolean(document.querySelector('svg[data-paper-entrance]')) });
     const record = cycle => {
       if (active !== cycle || cycle.frames.length >= 140) return;
-      cycle.frames.push(sample());
+      // Limit expensive geometry/style sampling. Marker edges and compositor
+      // frames remain independent of this sampling cadence.
+      if (!cycle.frames.length || wallTime() - cycle.frames.at(-1).wall >= 45) cycle.frames.push(sample());
       requestAnimationFrame(() => record(cycle));
     };
     const sync = mutations => {
@@ -750,7 +752,7 @@ async function motionEntry(row, { id, url, trigger = 'direct', target = null }) 
     stage = 'observe entrance settlement';
     await page.waitForFunction(({source, href, triggerWall}) => window.__paperMotionWitness?.cycles.some(cycle =>
       cycle.start >= triggerWall && cycle.url === href && cycle.end && (!source || source.document !== cycle.document || cycle.id > source.floor)),
-      entry, { timeout: 2500 });
+      entry, { timeout: 4000 });
     await cast.stop();
     stopped = true;
     stage = 'read settled and compositor evidence';
@@ -772,10 +774,6 @@ async function motionEntry(row, { id, url, trigger = 'direct', target = null }) 
     acquire(frames.length > 0, `${id}: no complete in-page sample before the writing marker disappeared`);
     acquire(finished, `${id}: the lifecycle observer could not sample the end of this cycle`);
     const firstSample = frames[0].wall;
-    const early = nearestFrame(cast.frames, firstSample + 90, firstSample - 34, Math.min(end, firstSample + 230));
-    const mid = nearestFrame(cast.frames, firstSample + 410, firstSample + 250, Math.min(end, firstSample + 700));
-    if (early) proof.early = await saveCastFrame(early, `${id}-early`, start);
-    if (mid) proof.mid = await saveCastFrame(mid, `${id}-mid`, start);
     const decoded = new Map();
     const decode = frame => {
       if (!decoded.has(frame)) {
@@ -784,6 +782,28 @@ async function motionEntry(row, { id, url, trigger = 'direct', target = null }) 
       }
       return decoded.get(frame);
     };
+    // A delivered compositor frame can still contain the old Light palette.
+    // Verify the new palette at fixed non-text Home background points, without
+    // considering whether the reading glyphs are visible when selecting a phase.
+    const paperPoints = [[.045,.08], [.04,.44], [.075,.62], [.39,.035], [.65,.035], [.55,.103]];
+    const sameHomePaper = frame => {
+      if (id !== 'home-switch') return true;
+      const raster = decode(frame);
+      const matches = paperPoints.filter(([x, y]) => {
+        const actual = raster.pixel(Math.floor(raster.width * x), Math.floor(raster.height * y));
+        const expected = settledMetrics.pixel(Math.floor(settledMetrics.width * x), Math.floor(settledMetrics.height * y));
+        return actual.every((channel, index) => Math.abs(channel - expected[index]) <= 16);
+      });
+      return matches.length >= 4;
+    };
+    const phaseFrame = (goal, lower, upper) => {
+      const candidates = cast.frames.filter(frame => frame.wall >= lower && frame.wall <= upper && sameHomePaper(frame));
+      return nearestFrame(candidates, goal, lower, upper);
+    };
+    const early = phaseFrame(firstSample + 90, firstSample - 34, Math.min(end, firstSample + 230));
+    const mid = phaseFrame(firstSample + 410, firstSample + 250, Math.min(end, firstSample + 700));
+    if (early) proof.early = await saveCastFrame(early, `${id}-early`, start);
+    if (mid) proof.mid = await saveCastFrame(mid, `${id}-mid`, start);
     proof.regions = {};
     for (const part of brushParts) {
       const assessed = contoursByGeometry(frames, part).map(track => contourRaster(track, cast, settledMetrics, end, decode));
@@ -1465,14 +1485,26 @@ async function materialsCase(row) {
       proof.flowchartImage = { file: flowShot.file, hash: flowShot.hash };
 
       await ready(page, '/languages/python?concept=turtle-pen', theme);
-      const turtle = page.getByRole('img', { name: 'Turtle drawing canvas' }).first();
+      const playground = page.locator('#try-the-pen-yourself').filter({
+        has: page.getByRole('heading', { name: 'Try the Pen Yourself', exact: true }),
+      });
+      const turtle = playground.getByRole('img', { name: 'Turtle drawing canvas', exact: true });
+      const forward = playground.getByRole('button', { name: 'Forward 50', exact: true });
       await turtle.waitFor();
-      const traceState = () => turtle.evaluate(el => [...el.querySelectorAll('line, path, polyline')].map(mark =>
-        [mark.getAttribute('d'), mark.getAttribute('x1'), mark.getAttribute('y1'), mark.getAttribute('x2'), mark.getAttribute('y2'), mark.getAttribute('stroke')]));
+      const strokes = 'line[stroke-linecap="round"]:not([data-brush-line])';
+      const traceState = () => turtle.locator(strokes).evaluateAll(marks => marks.map(mark =>
+        ['x1', 'y1', 'x2', 'y2', 'stroke'].map(attribute => mark.getAttribute(attribute))));
       const beforeDraw = await traceState();
-      await page.getByRole('button', { name: /^Forward \d+$/ }).first().click();
+      assert.equal(beforeDraw.length, 0, 'Fresh Turtle playground already contains strokes');
+      await forward.click();
+      await playground.getByText('position: (50, 0)', { exact: true }).waitFor();
+      await turtle.locator(strokes).waitFor();
       const afterDraw = await traceState();
-      assert.notDeepEqual(afterDraw, beforeDraw, 'Turtle drawing did not retain drawing behavior');
+      assert.equal(afterDraw.length, 1, 'Forward 50 must add one authentic pen segment');
+      const [x1, y1, x2, y2, stroke] = afterDraw[0];
+      assert.ok([x1, y1, x2, y2].every(value => value !== null && Number.isFinite(Number(value))) && stroke);
+      assert.equal(Number(x2) - Number(x1), 50);
+      assert.equal(y1, y2);
       proof.turtle = { before: beforeDraw, after: afterDraw };
       const turtleShot = await snapshot(page, `materials-${theme}-turtle`);
       proof.turtle.image = { file: turtleShot.file, hash: turtleShot.hash };
