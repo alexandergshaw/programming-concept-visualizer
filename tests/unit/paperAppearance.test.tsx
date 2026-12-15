@@ -129,7 +129,7 @@ describe('Paper Settings appearances', () => {
     const getBounds = HTMLElement.prototype.getBoundingClientRect;
     jest.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
       if (this.id !== 'trace-value') return getBounds.call(this);
-      return new DOMRect(48, 60, 120, 36);
+      return { ...getBounds.call(this), x: 48, y: 60, left: 48, top: 60, right: 168, bottom: 96, width: 120, height: 36 };
     });
 
     render(<LessonFixture />);
