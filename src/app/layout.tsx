@@ -28,8 +28,6 @@ const handwriting = Kalam({ weight: ['400', '700'], subsets: ['latin'], variable
 const writingMono = Recursive({ weight: 'variable', axes: ['MONO', 'CASL'], subsets: ['latin'],
   variable: '--font-recursive', display: 'swap', preload: false });
 
-const writeOnInitialPaint = `if(self===top&&new URLSearchParams(location.search).get('embed')!=='1'&&!matchMedia('(prefers-reduced-motion: reduce)').matches)document.documentElement.dataset.writing='';`;
-
 export const metadata: Metadata = {
   title: "Concept Visuals",
 };
@@ -55,7 +53,6 @@ export default async function RootLayout({
     <html lang="en" data-theme={initialTheme} suppressHydrationWarning
       className={`${geistSans.variable} ${geistMono.variable} ${lora.variable} ${brush.variable} ${handwriting.variable} ${writingMono.variable}`}>
       <body className="antialiased">
-        {initialTheme === 'calligraphy' && <script dangerouslySetInnerHTML={{ __html: writeOnInitialPaint }} />}
         <Providers initialTheme={initialTheme}>{children}</Providers>
         <Analytics />
       </body>
