@@ -27,7 +27,8 @@ const paths = [
 ];
 const starts = ['Start: Track a variable', 'Start: Follow a URL to a page', 'Start: Identify a primary key', 'Start: Check expected behavior'];
 const region = page => page.getByRole('region', { name: 'Learning paths', exact: true });
-const radio = (page, index) => region(page).getByRole('radio', { name: new RegExp(titles[index], 'i') });
+const selector = page => region(page).getByRole('group', { name: 'Learning goals', exact: true });
+const radio = (page, index) => selector(page).getByRole('radio', { name: new RegExp(titles[index], 'i') });
 const links = page => region(page).getByRole('link');
 
 async function landing(page) {
@@ -36,6 +37,31 @@ async function landing(page) {
   await region(page).waitFor({ state: 'visible' });
   await radio(page, 0).waitFor({ state: 'attached' });
   return { status: response.status(), headers: response.headers() };
+}
+
+async function goalState(page) {
+  return selector(page).evaluate(group => ({
+    url: location.href,
+    checked: [...group.querySelectorAll('input[type="radio"]:checked')].map(input => input.value),
+    focus: document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.tagName ?? null,
+  }));
+}
+
+async function waitForLandingEvents(page) {
+  const search = page.getByRole('textbox', { name: 'Search topics and concepts', exact: true });
+  const attempts = [];
+  // Ctrl+K can only be witnessed once LandingPage's window listener is active.
+  // Blur first so a focus position restored from browser history cannot satisfy the check.
+  for (let index = 0; index < 12; index++) {
+    await search.evaluate(input => input.blur());
+    const focusedBefore = await search.evaluate(input => document.activeElement === input);
+    await page.keyboard.press('Control+k');
+    const focusedAfter = await search.evaluate(input => document.activeElement === input);
+    attempts.push({ focusedBefore, focusedAfter });
+    if (!focusedBefore && focusedAfter) return attempts;
+    await new Promise(resolve => setTimeout(resolve, 200));
+  }
+  assert.fail('Landing search shortcut did not become active after return');
 }
 
 async function selectGoal(page, index) {
@@ -65,36 +91,75 @@ async function geometry(page) {
       const r = el.getBoundingClientRect();
       return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: r.width, height: r.height };
     };
-    const cards = [...section.querySelectorAll('input[type="radio"]')].map(input => rect(input.labels[0]));
-    const anchors = [...section.querySelectorAll('a[href]')].map(el => ({
+    const group = section.querySelector('fieldset');
+    const heading = section.querySelector('h3');
+    const copy = heading.nextElementSibling;
+    const anchorNodes = [...section.querySelectorAll('a[href]')];
+    const primary = anchorNodes[0];
+    let panel = heading.parentElement;
+    while (panel && !panel.contains(primary)) panel = panel.parentElement;
+    if (!group || !copy || !panel || panel === section || panel.contains(group)) {
+      throw new Error('Could not identify the distinct selector and selected-goal panel');
+    }
+    const cards = [...group.querySelectorAll('input[type="radio"]')].map(input => ({
+      ...rect(input.labels[0]), inputHit: rect(input),
+    }));
+    const anchors = anchorNodes.map(el => ({
       ...rect(el), href: el.getAttribute('href'), scrollWidth: el.scrollWidth, clientWidth: el.clientWidth,
     }));
     const root = document.documentElement;
+    const panelStyle = getComputedStyle(panel);
+    const number = primary.querySelector('span[aria-hidden="true"]');
+    const actionText = [...primary.children].find(el => el.matches('span:not([aria-hidden])'));
+    if (!number || !actionText) throw new Error('Could not identify the Start link number and text');
     return {
       css: [innerWidth, innerHeight], outer: [outerWidth, outerHeight], dpr: devicePixelRatio,
       root: [root.clientWidth, root.scrollWidth], body: [document.body.clientWidth, document.body.scrollWidth],
-      dir: getComputedStyle(section).direction, section: rect(section), cards, anchors,
+      dir: getComputedStyle(section).direction, section: rect(section),
+      group: rect(group), panel: rect(panel), heading: rect(heading), copy: rect(copy), primary: rect(primary),
+      primaryNumber: rect(number), primaryText: rect(actionText),
+      panelInlineInset: parseFloat(panelStyle.paddingInlineStart) + parseFloat(panelStyle.borderInlineStartWidth),
+      cards, anchors,
     };
   });
 }
 
 function assertGeometry(layout, horizontal) {
+  const near = (a, b, label) => assert.ok(Math.abs(a - b) <= 1, `${label}: ${a} vs ${b}`);
   assert.equal(layout.cards.length, 4);
   assert.equal(layout.anchors.length, 3);
   assert.ok(layout.root[1] <= layout.root[0] + 1, 'document has horizontal overflow');
   assert.ok(layout.body[1] <= layout.root[0] + 1, 'body has horizontal overflow');
-  for (const item of [...layout.cards, ...layout.anchors]) {
+  for (const item of [layout.group, layout.panel, layout.heading, layout.copy, ...layout.cards, ...layout.anchors]) {
     assert.ok(item.left >= layout.section.left - 1 && item.right <= layout.section.right + 1, 'a goal or link extends beyond its section');
     assert.ok(item.left >= -1 && item.right <= layout.css[0] + 1 && item.width > 0 && item.height > 0, 'a goal or link extends beyond the viewport');
     if ('clientWidth' in item) assert.ok(item.scrollWidth <= item.clientWidth + 1, 'a lesson link clips its own content');
   }
+  for (const hit of [...layout.cards.map(card => card.inputHit), ...layout.anchors]) {
+    assert.ok(hit.height >= 24 && hit.width >= 24, 'a radio or lesson link falls below the 24 CSS px hit target');
+  }
+  const edge = layout.dir === 'rtl' ? 'right' : 'left';
+  near(layout.cards[0].top, layout.cards[1].top, 'first selector row shares a top');
+  near(layout.cards[2].top, layout.cards[3].top, 'second selector row shares a top');
+  assert.ok(layout.cards[2].top > layout.cards[0].bottom, 'selector rows should have separate vertical tracks');
+  near(layout.group[edge], layout.cards[0][edge], 'first row starts at the selector outer inline start');
+  near(layout.group[edge], layout.cards[2][edge], 'second row starts at the selector outer inline start');
+  near(Math.abs(layout.heading[edge] - layout.panel[edge]), layout.panelInlineInset, 'heading starts after the pane inset');
+  near(layout.heading[edge], layout.copy[edge], 'heading and copy share the panel inline start');
+  near(layout.heading[edge], layout.primary[edge], 'heading and Start link outer edge share the panel inline start');
+  const numberInset = Math.abs(layout.primary[edge] - layout.primaryNumber[edge]);
+  const textInset = Math.abs(layout.primary[edge] - layout.primaryText[edge]);
+  assert.ok(numberInset > 0 && textInset > numberInset, 'Start number and text should have an intentional internal inset');
   if (horizontal === undefined) return;
   if (!horizontal) {
-    assert.ok(layout.anchors[0].top >= Math.max(...layout.cards.map(card => card.bottom)) - 1, 'lesson panel should follow the controls at narrow widths');
+    near(layout.group[edge], layout.panel[edge], 'stacked selector and panel outer inline starts match');
+    assert.ok(layout.panel.top > layout.group.bottom, 'lesson panel should follow the controls at narrow widths');
   } else if (layout.dir === 'rtl') {
-    assert.ok(Math.max(...layout.anchors.map(link => link.right)) <= Math.min(...layout.cards.map(card => card.left)) + 1, 'RTL lesson panel should sit to the left of the controls');
+    near(layout.group.top, layout.panel.top, 'RTL selector and panel share a top edge');
+    assert.ok(layout.panel.right < layout.group.left, 'RTL lesson panel should sit to the left of the controls');
   } else {
-    assert.ok(Math.min(...layout.anchors.map(link => link.left)) >= Math.max(...layout.cards.map(card => card.right)) - 1, 'lesson panel should sit to the right of the controls');
+    near(layout.group.top, layout.panel.top, 'desktop selector and panel share a top edge');
+    assert.ok(layout.panel.left > layout.group.right, 'lesson panel should sit to the right of the controls');
   }
 }
 
@@ -143,6 +208,7 @@ async function readColors(page) {
     const targets = [
       ...[...section.querySelectorAll('input[type="radio"]')].map(input => input.labels[0]),
       ...section.querySelectorAll('a[href]'),
+      ...section.querySelectorAll('h2,h3,[aria-live="polite"] p'),
     ];
     const active = document.activeElement;
     const label = active instanceof HTMLInputElement ? active.labels[0] : null;
@@ -175,6 +241,43 @@ async function assertFocus(locator) {
   assert.ok(await locator.evaluate(el => document.activeElement === el && el.matches(':focus-visible')));
 }
 
+async function inspectVisibleFocus(page, index) {
+  // Use the actual native radio group and restore the same selection with the reverse arrow.
+  const direction = index > 0 ? -1 : 1;
+  const outward = direction < 0 ? 'ArrowLeft' : 'ArrowRight';
+  const inward = direction < 0 ? 'ArrowRight' : 'ArrowLeft';
+  const sameUrl = page.url();
+  await radio(page, index).press(outward);
+  await radio(page, index + direction).press(inward);
+  assert.equal(page.url(), sameUrl);
+  assert.ok(await radio(page, index).isChecked());
+  const focused = locator => locator.evaluate(active => {
+    const face = active instanceof HTMLInputElement ? active.labels[0].querySelector('.goal-face') : active;
+    const rect = face.getBoundingClientRect();
+    const style = getComputedStyle(face);
+    const extent = parseFloat(style.outlineWidth) + Math.max(0, parseFloat(style.outlineOffset));
+    const outline = [rect.left - extent, rect.top - extent, rect.right + extent, rect.bottom + extent];
+    const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+    return {
+      viewport: [innerWidth, innerHeight], outline, outlineStyle: style.outlineStyle,
+      outlineWidth: style.outlineWidth, outlineColor: style.outlineColor, hitSize: [rect.width, rect.height],
+      active: document.activeElement === active && active.matches(':focus-visible'),
+      hit: hit === active || face.contains(hit) || Boolean(active.labels?.[0]?.contains(hit)),
+    };
+  });
+  const goal = await focused(radio(page, index));
+  await radio(page, index).press('Tab');
+  const primary = await focused(region(page).getByRole('link', { name: starts[index], exact: true }));
+  for (const witness of [goal, primary]) {
+    assert.ok(witness.active && witness.hit, 'the expected focus target is not visible and hittable');
+    assert.ok(witness.outlineStyle !== 'none' && parseFloat(witness.outlineWidth) >= 1, 'missing visible keyboard outline');
+    assert.ok(witness.outline[0] >= -1 && witness.outline[1] >= -1 &&
+      witness.outline[2] <= witness.viewport[0] + 1 && witness.outline[3] <= witness.viewport[1] + 1,
+    'keyboard outline extends outside the viewport');
+  }
+  return { goal, primary, unchangedUrl: sameUrl };
+}
+
 async function go(page, link, path, title) {
   await Promise.all([
     page.waitForURL(origin + path, { waitUntil: 'domcontentloaded' }),
@@ -186,6 +289,7 @@ async function go(page, link, path, title) {
 
 async function journey(page, row) {
   row.defaultLinks = await verifySelected(page, 0);
+  row.keyboardUrl = page.url();
   await radio(page, 0).focus();
   await radio(page, 0).press('ArrowRight');
   await assertFocus(radio(page, 1));
@@ -204,6 +308,7 @@ async function journey(page, row) {
   await assertFocus(nextLink);
   await nextLink.press('Shift+Tab');
   await assertFocus(primary);
+  assert.equal(page.url(), row.keyboardUrl, 'selecting a different goal changed the landing URL');
   row.tabOrder = await links(page).evaluateAll(nodes => nodes.map(node => node.getAttribute('href')));
 
   const search = page.getByRole('textbox', { name: 'Search topics and concepts' });
@@ -223,11 +328,20 @@ async function journey(page, row) {
   await page.goBack({ waitUntil: 'domcontentloaded' });
   await region(page).waitFor({ state: 'visible' });
   assert.equal(new URL(page.url()).pathname, '/');
+  row.firstReturn = { beforeReady: await goalState(page) };
+  row.firstReturn.shortcutAttempts = await waitForLandingEvents(page);
+  row.firstReturn.afterReady = await goalState(page);
   await selectGoal(page, 1);
+  row.firstReturn.afterSelecting = await goalState(page);
+  await verifySelected(page, 1);
   row.followupDestination = await go(page, links(page).nth(2), paths[1][2], 'Fetch, JSON and Errors');
   await page.goBack({ waitUntil: 'domcontentloaded' });
   await region(page).waitFor({ state: 'visible' });
+  row.secondReturn = { beforeReady: await goalState(page) };
+  row.secondReturn.shortcutAttempts = await waitForLandingEvents(page);
+  row.secondReturn.afterReady = await goalState(page);
   row.returnUrl = page.url();
+  assert.equal(new URL(row.returnUrl).pathname, '/');
 }
 
 async function sample(browser, id, viewport, test) {
@@ -260,6 +374,7 @@ try {
         row.geometry = await geometry(page);
         assert.equal(row.geometry.css[0], width, 'fixture did not use the requested CSS viewport');
         assertGeometry(row.geometry, width >= 900);
+        row.focusVisibility = await inspectVisibleFocus(page, 3);
         await region(page).screenshot({ path: join(output, `landing-${width}.png`) });
       });
     }
@@ -274,6 +389,8 @@ try {
     for (const label of ['Light', 'Dark']) {
       await sample(browser, `contrast-${label.toLowerCase()}`, { width: 1440, height: 900 }, async (page, row) => {
         await theme(page, label);
+        row.geometry = await geometry(page);
+        assertGeometry(row.geometry, true);
         await radio(page, 0).focus();
         await radio(page, 0).press('ArrowRight');
         await assertFocus(radio(page, 1));
@@ -307,7 +424,9 @@ if (!production && process.env.BROWSER_NATIVE_ZOOM === '1') {
       row.zoom200 = await geometry(page);
       assert.deepEqual(row.zoom200.outer, row.baseZoom.outer);
       assert.ok(Math.abs(row.zoom200.css[0] * 2 - row.baseZoom.css[0]) <= 3);
+      assert.ok(row.zoom200.css[0] < 900, 'the native 200% desktop zoom did not exercise stacked tracks');
       assertGeometry(row.zoom200, row.zoom200.css[0] >= 900);
+      row.focusVisibility = await inspectVisibleFocus(page, 0);
       await region(page).screenshot({ path: join(output, 'landing-native-zoom-200.png') });
       ui('alt+f');
       execFileSync('import', ['-window', 'root', join(output, 'chrome-native-zoom-200.png')]);
