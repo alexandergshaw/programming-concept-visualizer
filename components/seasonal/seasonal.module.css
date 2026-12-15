@@ -71,8 +71,14 @@
 
 @media (max-width: 599px) {
   .annotation {
-    max-inline-size: 64px;
+    flex: 0 0 66px;
+    inline-size: 66px;
+    font-size: 0.68rem;
     white-space: normal;
+  }
+
+  .arrow {
+    margin-inline-start: 4px;
   }
 }
 
