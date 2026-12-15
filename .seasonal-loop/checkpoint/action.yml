@@ -1,0 +1,21 @@
+# Place at .seasonal-loop/checkpoint/action.yml on the temporary branch.
+name: Linux manual-loop checkpoint
+description: Process one signed batch and upload an encrypted checkpoint
+inputs:
+  stage:
+    required: true
+    description: Fixed controller stage
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        QA_STAGE: ${{ inputs.stage }}
+      run: bash .seasonal-loop/runner.sh stage "$QA_STAGE"
+    - if: always()
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      with:
+        name: linux-${{ inputs.stage }}-${{ github.run_attempt }}
+        path: /opt/visualizer-loop/public/${{ inputs.stage }}.sealed.json
+        retention-days: 1
+        if-no-files-found: error
