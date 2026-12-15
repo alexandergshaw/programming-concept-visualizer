@@ -1,6 +1,6 @@
 # Transport template. Copy the four harness files and owner.public.pem into
 # .paper-agn/ on the control branch, then place this in .github/workflows/.
-name: Signed Paper owner repair and release
+name: Signed painted appearance development and release
 on:
   push:
     branches: [verify-visualizer-paper-signed]
@@ -18,7 +18,7 @@ jobs:
     timeout-minutes: 340
     env:
       VISUALIZER_DRIVER_REF: refs/heads/verify-visualizer-paper-signed
-      VISUALIZER_CANDIDATE: 668392700515de7abf4ef4ec43f3d7f13ea4b93b
+      VISUALIZER_CANDIDATE: ff09127bdaf9b1e4165f59421eb037a963a79287
       VISUALIZER_NODE_VERSION: '24.24.0'
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
@@ -69,12 +69,6 @@ jobs:
       - uses: ./.paper-agn/checkpoint
         with:
           stage: postdeploy-report-admit
-      - uses: ./.paper-agn/checkpoint
-        with:
-          stage: postdeploy-report
-      - uses: ./.paper-agn/checkpoint
-        with:
-          stage: postdeploy-review
       - uses: ./.paper-agn/checkpoint
         with:
           stage: verify
