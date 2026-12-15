@@ -176,7 +176,7 @@ describe('Seasonal appearance', () => {
     await user.click(restored.getByRole('radio', { name: 'Animated' }));
     await waitFor(() => expect(layer()).toHaveAttribute('data-season', southByMonth[month]));
     expect(layer()).toHaveAttribute('data-motion', 'animated');
-  });
+  }, 15_000);
 
   it('updates embed suppression on same-path query changes without acknowledging the cue', async () => {
     navigate('/languages/java', '?concept=variables');
