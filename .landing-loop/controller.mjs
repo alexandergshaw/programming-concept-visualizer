@@ -196,8 +196,8 @@ function accept(batch) {
         const previous = stored.artifacts[safeName(step.replaceArtifact)];
         const kind = previous && stored.activities[previous.activity]?.kind;
         const replacingTesting = stage === 'postdeploy-report' && kind === 'testing-phase';
-        const replacingUnacceptedBrowser = stage === 'observe-revise-record' && kind === 'testing-observation' &&
-          step.replaceArtifact === 'pre-browser-observation' && step.path === 'dispatch-artifacts/pedagogy/testing-observation.json';
+        const replacingUnacceptedBrowser = stage === 'browser-revision' && kind === 'testing-observation' &&
+          step.replaceArtifact === 'landing-pre-browser' && step.path === 'dispatch-artifacts/landing-learning-paths/testing-observation.md';
         if (!(replacingTesting || replacingUnacceptedBrowser) || previous?.acceptedHash !== null || previous?.path !== step.path ||
             createHash('sha256').update(readFileSync(file)).digest('hex') !== previous.hash) {
           throw new Error('Only the designated unaccepted and unchanged testing source may be replaced');
