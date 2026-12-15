@@ -206,6 +206,22 @@ async function calligraphy(row, url, width, { diagram = false, control = false, 
     const appearance = menu.getByRole('menuitem', { name: 'Calligraphy', exact: true })
       .or(menu.getByRole('menuitemradio', { name: 'Calligraphy', exact: true }));
     await appearance.waitFor({ timeout });
+    row.settingsBackdrop = await menu.evaluate(async list => {
+      const paper = list.closest('.MuiPopover-paper');
+      if (!paper) throw Error('The active Settings menu is missing its native popover paper');
+      // Measure the fully opened paper, before Grow scales it on exit.
+      const began = performance.now();
+      while (performance.now() - began < 750) {
+        const css = getComputedStyle(paper);
+        if (css.transform === 'none' && Number(css.opacity) >= .99) break;
+        await new Promise(requestAnimationFrame);
+      }
+      const bounds = paper.getBoundingClientRect().toJSON();
+      const css = getComputedStyle(paper);
+      return { bounds, radius: parseFloat(css.borderTopLeftRadius), transform: css.transform, opacity: Number(css.opacity), documentMs: performance.now() };
+    });
+    assert.ok(row.settingsBackdrop.bounds.width > 100 && row.settingsBackdrop.bounds.height > 100 &&
+      row.settingsBackdrop.transform === 'none' && row.settingsBackdrop.opacity >= .99, 'Settings did not reach settled, unscaled popup geometry');
     await observeInk(page);
     const sourceReference = await page.screenshot();
     row.source = await png(`${row.id}-source.png`, sourceReference);
@@ -258,6 +274,16 @@ async function calligraphy(row, url, width, { diagram = false, control = false, 
       row.expectedRed = 'missing closed perimeter and raster glyph stencil';
       return;
     }
+    await menu.waitFor({ state: 'hidden', timeout });
+    const popup = row.settingsBackdrop.bounds;
+    const closeEnough = (a,b) => Math.abs(a - b) <= 1;
+    const aligned = frames.flatMap(frame => frame.paths.filter(mark => mark.part === 'surface' && mark.pass === '0' &&
+      closeEnough(mark.rect.x, popup.x + 1.05) && closeEnough(mark.rect.y, popup.y + 1.05) &&
+      closeEnough(mark.rect.width, popup.width - 2.10) && closeEnough(mark.rect.height, popup.height - 2.10))
+      .map(mark => ({ elapsedMs: frame.at - start, rect: mark.rect, path: mark.d })));
+    row.settingsBackdrop.after = { menuHidden: !await menu.isVisible(), candidateSurfacePerimeters: perimeters.filter(mark => mark.part === 'surface').length,
+      samples: frames.length, aligned };
+    assert.deepEqual(aligned, [], `${row.id}: Calligraphy retraced the closed Settings popup as a paper surface`);
     if (diagram) assert.ok(perimeters.some(mark => mark.part === 'shell'), 'No real curved closed lesson shell perimeter');
     assert.ok(perimeters.some(mark => mark.part === 'surface' || mark.part === 'card'), 'No real curved closed card perimeter');
     assert.ok(perimeters.some(mark => mark.part === 'field' || mark.part === 'control'), 'No real curved closed control perimeter');
