@@ -16,7 +16,19 @@ finish() {
   for pid in ${baseline_pid:-} ${candidate_pid:-}; do kill "$pid" 2>/dev/null || true; done
   printf '%s\n' "$status" > "$evidence/runner-exit.txt"
   tar -C "$evidence" -czf "$root/browser.tar.gz" .
-  node "$driver/mailbox.mjs" seal "$root/runner.private.pem" "$driver/owner.public.pem" "$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT:browser:out" "$root/browser.tar.gz" "$root/public/browser.sealed.json"
+  local run_key="$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT"
+  if (( $(stat -c %s "$root/browser.tar.gz") <= 24 * 1024 * 1024 )); then
+    node "$driver/mailbox.mjs" seal "$root/runner.private.pem" "$driver/owner.public.pem" "$run_key:browser:out" "$root/browser.tar.gz" "$root/public/browser.sealed.json"
+  else
+    split --bytes=18M --numeric-suffixes=0 --suffix-length=3 "$root/browser.tar.gz" "$root/chunk-"
+    local chunk name
+    for chunk in "$root"/chunk-*; do
+      name=$(basename "$chunk")
+      node "$driver/mailbox.mjs" seal "$root/runner.private.pem" "$driver/owner.public.pem" "$run_key:browser:$name" "$chunk" "$root/public/$name.sealed.json"
+    done
+    (cd "$root" && sha256sum browser.tar.gz chunk-*) > "$root/browser.index"
+    node "$driver/mailbox.mjs" seal "$root/runner.private.pem" "$driver/owner.public.pem" "$run_key:browser:index" "$root/browser.index" "$root/public/browser.index.sealed.json"
+  fi
   exit "$status"
 }
 trap finish EXIT
