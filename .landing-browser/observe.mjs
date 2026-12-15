@@ -460,6 +460,11 @@ async function journey(page, row) {
   await settledGoalState(page, row.secondReturn);
   row.returnUrl = page.url();
   assert.equal(new URL(row.returnUrl).pathname, '/');
+  if (production) {
+    await selectGoal(page, 3);
+    row.testAndShipLinks = await verifySelected(page, 3);
+    assert.equal(page.url(), row.returnUrl);
+  }
 }
 
 async function sample(browser, id, viewport, test) {
