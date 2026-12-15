@@ -62,18 +62,30 @@ async function lessonInsets(page) {
     };
     const line = (owner, child) => {
       const walker = document.createTreeWalker(child, NodeFilter.SHOW_TEXT);
+      const textRects = [];
+      let first;
       for (let text = walker.nextNode(); text; text = walker.nextNode()) {
-        const at = text.data.search(/\S/);
-        if (at < 0) continue;
+        const firstCharacter = text.data.search(/\S/);
+        if (firstCharacter < 0) continue;
+        const finalCharacter = text.data.trimEnd().length;
         const range = document.createRange();
-        range.setStart(text, at); range.setEnd(text, at + 1);
-        const parent = owner.getBoundingClientRect().toJSON();
-        const rect = range.getBoundingClientRect().toJSON();
-        const font = getComputedStyle(child);
-        return { owner: parent, text: rect, start: direction === 'rtl' ? parent.right - rect.right : rect.left - parent.left,
-          font: font.fontFamily, fontSize: font.fontSize, wrapLines: (() => { range.selectNodeContents(child); return [...range.getClientRects()].map(x => x.toJSON()); })() };
+        range.setStart(text, firstCharacter);
+        range.setEnd(text, firstCharacter + 1);
+        const initial = range.getBoundingClientRect().toJSON();
+        if (!first && initial.width > 0 && initial.height > 0) first = initial;
+        range.setEnd(text, finalCharacter);
+        textRects.push(...[...range.getClientRects()].map(rect => rect.toJSON()).filter(rect => rect.width > 0 && rect.height > 0));
       }
-      throw Error('Missing visible first text range');
+      if (!first) throw Error('Missing visible first text range');
+      const center = first.top + first.height / 2;
+      const firstLine = textRects.filter(rect => center >= rect.top && center <= rect.bottom);
+      if (!firstLine.length) throw Error('Missing visible first-line text rects');
+      const left = Math.min(...firstLine.map(rect => rect.left));
+      const right = Math.max(...firstLine.map(rect => rect.right));
+      const parent = owner.getBoundingClientRect().toJSON();
+      const font = getComputedStyle(child);
+      return { owner: parent, firstGlyph: first, firstLine, start: direction === 'rtl' ? parent.right - right : left - parent.left,
+        font: font.fontFamily, fontSize: font.fontSize, wrapLines: textRects };
     };
     const row = action.parentElement;
     const inset = { toolbar: boxes(body, toolbar), column: boxes(outer, column), title: line(column, title), prose: line(column, prose),
