@@ -11,6 +11,7 @@ export const historicalRevision = 93;
 export const addedFontPaths = [
   'public/fonts/RecMonoCasual-Regular-1.085.ttf',
   'public/fonts/Recursive-OFL.txt',
+  'dispatch-artifacts/paper-modes/implementation-owner.md',
 ];
 export const historicalImplementation = {
   id: 'implementation-v2',

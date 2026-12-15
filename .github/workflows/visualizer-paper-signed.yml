@@ -1,6 +1,6 @@
 # Transport template. Copy the four harness files and owner.public.pem into
 # .paper-agn/ on the control branch, then place this in .github/workflows/.
-name: Signed Calligraphy and Parchment release
+name: Signed Paper owner repair and release
 on:
   push:
     branches: [verify-visualizer-paper-signed]
@@ -11,7 +11,7 @@ permissions:
   contents: read
 concurrency:
   group: signed-paper-control
-  cancel-in-progress: false
+  cancel-in-progress: true
 jobs:
   verify:
     runs-on: ubuntu-24.04
