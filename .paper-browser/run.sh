@@ -73,7 +73,7 @@ for port in 3133 3134; do
   curl -fsS "http://127.0.0.1:$port/" >/dev/null
 done
 sudo apt-get update -qq > "$evidence/zoom-install.log" 2>&1
-sudo apt-get install -y -qq xdotool imagemagick openbox tesseract-ocr >> "$evidence/zoom-install.log" 2>&1
+sudo apt-get install -y -qq xdotool imagemagick openbox tesseract-ocr scrot >> "$evidence/zoom-install.log" 2>&1
 
 export PAPER_SOURCE_ROOT="$root/candidate"
 export PAPER_NATIVE_ZOOM=1
@@ -81,11 +81,15 @@ if [[ -f $driver/cases.txt ]]; then export PAPER_CASES=$(cat "$driver/cases.txt"
 mkdir -p "$evidence/candidate" "$evidence/baseline" "$evidence/mutation-mono" "$evidence/mutation-brush"
 
 browser=0
-xvfb-run -a -s '-screen 0 1536x960x24' bash -c 'openbox >/dev/null 2>&1 & exec node "$@"' _ \
+xvfb-run -a -s '-screen 0 1600x1050x24' bash -c 'openbox >/dev/null 2>&1 & exec node "$@"' _ \
   "$driver/observe.mjs" http://127.0.0.1:3133 "$evidence/candidate" "$candidate" "$tree" > "$evidence/candidate.log" 2>&1 || browser=$?
 baseline_exit=0
 PAPER_MODE=baseline PAPER_CASES=theme-state,reflow node "$driver/observe.mjs" http://127.0.0.1:3134 "$evidence/baseline" "$baseline" "$baseline_tree" > "$evidence/baseline.log" 2>&1 || baseline_exit=$?
 printf 'browser=%s\nbaseline=%s\n' "$browser" "$baseline_exit" > "$evidence/exits.txt"
+baseline_gate=1
+if [[ $baseline_exit == 1 ]] && node --input-type=module -e 'import fs from "node:fs"; const report=JSON.parse(fs.readFileSync(process.argv[1],"utf8")); const t=report.cases.find(row=>row.id==="theme-state"); const r=report.cases.find(row=>row.id==="reflow"); if(report.mode!=="baseline" || report.cases.length!==2 || t?.baselineOutcome!=="expected-red-missing-calligraphy" || t.status!=="failed" || t.calligraphyOptions!==0 || r?.status!=="passed")process.exit(1);' "$evidence/baseline/paper-observations.json"; then
+  baseline_gate=0
+fi
 
 mutate() {
   local mode=$1 dirname=$2 source=$3 substitute=$4 requested=$5
@@ -110,4 +114,4 @@ mutate proportional-mutation mutation-mono "$mono" "$proportional" code || mono_
 brush_gate=0
 mutate flat-mutation mutation-brush '--calligraphy-entrance:write-in' '--calligraphy-entrance:none' brush || brush_gate=$?
 git -C "$root/candidate" diff --quiet HEAD --
-[[ $browser == 0 && $baseline_exit == 0 && $mono_gate == 0 && $brush_gate == 0 ]]
+[[ $browser == 0 && $baseline_gate == 0 && $mono_gate == 0 && $brush_gate == 0 ]]

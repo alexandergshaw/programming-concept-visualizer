@@ -21,6 +21,7 @@ const workbench = '[id="try-it:-interactive-for-loop"]';
 const flow = '/skills/programming-basics?concept=flow-charts';
 const flowTarget = '[id="2a)-sample-flowchart"] svg path[fill="none"]';
 const bigO = '/skills/programming-basics?concept=big-o-notation';
+const chartNumeralFamily = 'Recursive Mono Casual';
 const js = '/languages/javascript?concept=variables';
 const labels = new Map([['corporate', 'Light'], ['dark', 'Dark'], ['academic', 'Academic'],
   ['terminal', 'Terminal'], ['calligraphy', 'Calligraphy'], ['parchment', 'Parchment']]);
@@ -66,6 +67,7 @@ async function run(id, task) {
     row.status = 'failed';
     row.failureKind = failureKind(error);
     if (mode === 'proportional-mutation' && !row.mutationOutcome) row.mutationOutcome = 'blocked';
+    if (mode === 'baseline' && id === 'theme-state' && !row.baselineOutcome) row.baselineOutcome = 'blocked';
     row.error = error.stack ?? String(error);
   } finally {
     row.finished = new Date().toISOString();
@@ -197,6 +199,7 @@ async function themeCase(row) {
     if (mode === 'baseline') {
       const menu = await themeMenu(page);
       row.calligraphyOptions = await choice(menu, 'Calligraphy').count();
+      row.baselineOutcome = row.calligraphyOptions === 0 ? 'expected-red-missing-calligraphy' : 'unexpected-mode-present';
       assert.equal(row.calligraphyOptions, 1, 'independent RED: exact accessible Calligraphy Settings choice absent');
       return;
     }
@@ -460,7 +463,7 @@ async function installMotionWitness(context) {
         const now = to !== null;
         writingEdges.push({ wall, url: location.href, writing: now, batchSize: edges.length });
         if (now && !active) {
-          const cycle = { id: ++nextCycle, start: wall, url: location.href, frames: [] };
+          const cycle = { id: ++nextCycle, document: performance.timeOrigin, start: wall, url: location.href, frames: [] };
           active = cycle;
           cycles.push(cycle);
           requestAnimationFrame(() => record(cycle));
@@ -478,7 +481,7 @@ async function installMotionWitness(context) {
       events.push({ type, wall: wallTime(), scroll: [scrollX, scrollY], viewport: [innerWidth, innerHeight],
         trusted: event.isTrusted, tag: event.target?.tagName ?? 'document' });
     }, { passive: true, capture: true });
-    window.__paperMotionWitness = { cycles, sample, events, writingEdges };
+    window.__paperMotionWitness = { document: performance.timeOrigin, cycles, sample, events, writingEdges };
   }, { brushParts, textTargets, workbench });
 }
 
@@ -497,7 +500,7 @@ async function startScreencast(context, page) {
 }
 
 async function installCanvasTextWitness(context) {
-  await context.addInitScript(() => {
+  await context.addInitScript(expectedFamily => {
     const observed = new WeakMap();
     const original = CanvasRenderingContext2D.prototype.fillText;
     CanvasRenderingContext2D.prototype.fillText = function (...args) {
@@ -509,31 +512,52 @@ async function installCanvasTextWitness(context) {
       const entries = observed.get(canvas) ?? [];
       if (!observed.has(canvas)) observed.set(canvas, entries);
       const numeric = /^[-−+\d.,\s]+$/.test(text) && /\d/.test(text);
-      entries.push({ text, x, y, font: this.font, fill: typeof this.fillStyle === 'string' ? this.fillStyle : 'non-solid',
-        numeric, axes: numeric ? ['0', '1', '8', '9', 'i', 'W'].map(glyph => this.measureText(glyph).width) : [],
+      const font = this.font;
+      const unquote = family => family.trim().replace(/^['"]|['"]$/g, '');
+      const family = unquote(font.match(/(?:^|\s)\d*\.?\d+px(?:\/\S+)?\s+([^,]+)/)?.[1] ?? '');
+      const chartFaceLoaded = numeric && Array.from(document.fonts).some(face =>
+        unquote(face.family) === expectedFamily && face.status === 'loaded');
+      entries.push({ text, x, y, font, family, chartFaceLoaded, fill: typeof this.fillStyle === 'string' ? this.fillStyle : 'non-solid',
+        numeric, axes: numeric ? [...'0123456789iW'].map(glyph => this.measureText(glyph).width) : [],
         theme: document.documentElement.dataset.theme });
       if (entries.length > 1500) entries.splice(0, 300);
       return result;
     };
     window.__paperChartText = canvas => observed.get(canvas) ?? [];
-  });
+  }, chartNumeralFamily);
 }
 
 async function chartText(canvas, theme) {
+  if (theme === 'calligraphy') {
+    // Wait for real tick draws following the app's own load promise. The witness
+    // neither loads the face nor draws any sample onto the product canvas.
+    await canvas.page().waitForFunction(({ node, expected }) => {
+      const eligible = (window.__paperChartText?.(node) ?? []).filter(entry =>
+        entry.theme === 'calligraphy' && entry.numeric && entry.chartFaceLoaded && entry.family === expected);
+      return new Set(eligible.map(entry => [entry.text, entry.x, entry.y].join(';'))).size > 4;
+    }, { node: await canvas.elementHandle(), expected: chartNumeralFamily }, { timeout: 5000 });
+  }
   const raw = await canvas.evaluate((node, expected) => window.__paperChartText?.(node).filter(entry => entry.theme === expected) ?? [], theme);
-  const stableUnique = new Map(raw.map(entry => [`${entry.text};${entry.font};${entry.x};${entry.y}`, entry]));
+  const numericHistory = raw.filter(entry => entry.numeric);
+  const firstLoaded = numericHistory.findIndex(entry => entry.chartFaceLoaded && entry.family === chartNumeralFamily);
+  const eligible = theme !== 'calligraphy' ? raw : numericHistory.slice(firstLoaded);
+  const stableUnique = new Map(eligible.map(entry => [`${entry.text};${entry.font};${entry.x};${entry.y}`, entry]));
   const entries = [...stableUnique.values()];
   const numeric = entries.filter(entry => entry.numeric);
-  const validateWidth = entry => Math.max(...entry.axes) - Math.min(...entry.axes) <= .2;
-  const fixedNumeric = numeric.filter(entry => /mono|recursive/i.test(entry.font) && validateWidth(entry));
+  const validateWidth = entry => entry.axes.length === 12 && entry.axes.every(advance => Number.isFinite(advance) && advance > 0) &&
+    Math.max(...entry.axes) - Math.min(...entry.axes) <= .2;
+  const fixedNumeric = numeric.filter(entry => validateWidth(entry) &&
+    (theme === 'calligraphy' ? entry.chartFaceLoaded && entry.family === chartNumeralFamily : /mono|recursive/i.test(entry.font)));
   assert.ok(numeric.length > 4, 'Chart.js did not actually draw numeric ticks in this mode');
   if (theme === 'calligraphy') {
-    assert.ok(fixedNumeric.length > 4, 'Calligraphy did not draw actual numeric ticks with measured fixed-width advances');
-    const badFonts = [...new Set(numeric.filter(entry => !validateWidth(entry) && !/monospace/i.test(entry.font)).map(entry => entry.font))];
-    assert.deepEqual(badFonts, [], 'Calligraphy Chart.js painted proportional numeric ticks');
+    assert.ok(firstLoaded >= 0 && fixedNumeric.length > 4, 'Calligraphy did not draw actual numeric ticks in the loaded chart-specific face with fixed advances');
+    const badFonts = [...new Set(numeric.filter(entry => !entry.chartFaceLoaded || entry.family !== chartNumeralFamily || !validateWidth(entry))
+      .map(entry => entry.font))];
+    assert.deepEqual(badFonts, [], 'Calligraphy Chart.js painted settled numeric ticks in a fallback or proportional face');
   }
   return { labels: [...new Set(numeric.map(entry => entry.text))], fixedNumeric: fixedNumeric.length,
-    numericFonts: [...new Set(numeric.map(entry => entry.font))], entries: entries.slice(-90) };
+    numericFonts: [...new Set(numeric.map(entry => entry.font))], earlyNumericFonts: [...new Set(numericHistory.slice(0, Math.max(0, firstLoaded)).map(entry => entry.font))],
+    entries: entries.slice(-90) };
 }
 
 function colorTokens(value) { return value.match(/[\d.]+/g)?.slice(0, 4).map(Number) ?? []; }
@@ -661,7 +685,8 @@ async function motionEntry(row, { id, url, trigger = 'direct', target = null }) 
   let cast;
   let stopped = false;
   let stage = 'setup';
-  let cycleFloor = 0;
+  let sourceCycle = null;
+  let triggerWall = null;
   const entryURL = app(trigger === 'lesson-link' ? '/languages/python?concept=variables' : url);
   try {
     await installMotionWitness(context);
@@ -681,11 +706,15 @@ async function motionEntry(row, { id, url, trigger = 'direct', target = null }) 
     } else if (trigger === 'lesson-link') {
       await ready(page, '/', 'calligraphy', proof);
       await page.waitForFunction(() => window.__paperMotionWitness?.cycles[0]?.end);
-      cycleFloor = await page.evaluate(() => window.__paperMotionWitness.cycles.at(-1).id);
+      sourceCycle = await page.evaluate(() => {
+        const witness = window.__paperMotionWitness;
+        return { document: witness.document, floor: witness.cycles.at(-1).id };
+      });
     }
     stage = 'start compositor';
     cast = await startScreencast(context, page);
     stage = 'perform entrance';
+    triggerWall = await page.evaluate(() => performance.timeOrigin + performance.now());
     if (trigger === 'direct') {
       const navigation = await page.goto(app(url), { waitUntil: 'domcontentloaded', timeout: 25000 });
       assert.equal(navigation.status(), 200);
@@ -702,8 +731,12 @@ async function motionEntry(row, { id, url, trigger = 'direct', target = null }) 
       await choice(page.getByRole('menu'), 'Calligraphy').click({ timeout: 4000 });
     }
     stage = 'locate entrance cycle';
-    await page.waitForFunction(({ floor, href }) => window.__paperMotionWitness?.cycles.some(cycle => cycle.id > floor && cycle.url === href),
-      { floor: cycleFloor, href: entryURL }, { timeout: 5000 });
+    const entry = { source: sourceCycle, href: entryURL, triggerWall };
+    const entryCycles = ({source, href, triggerWall}) => window.__paperMotionWitness?.cycles.filter(cycle =>
+      cycle.start >= triggerWall && cycle.url === href && (!source || source.document !== cycle.document || cycle.id > source.floor));
+    await page.waitForFunction(({source, href, triggerWall}) => window.__paperMotionWitness?.cycles.some(cycle =>
+      cycle.start >= triggerWall && cycle.url === href && (!source || source.document !== cycle.document || cycle.id > source.floor)),
+      entry, { timeout: 5000 });
     const live = await page.evaluate(() => ({
       heading: document.querySelector('h1, .js-content-inner h2')?.textContent?.trim(),
       writing: document.documentElement.hasAttribute('data-writing'),
@@ -715,16 +748,17 @@ async function motionEntry(row, { id, url, trigger = 'direct', target = null }) 
     }));
     proof.during = live;
     stage = 'observe entrance settlement';
-    await page.waitForFunction(({ floor, href }) => window.__paperMotionWitness?.cycles.some(cycle => cycle.id > floor && cycle.url === href && cycle.end),
-      { floor: cycleFloor, href: entryURL }, { timeout: 2500 });
+    await page.waitForFunction(({source, href, triggerWall}) => window.__paperMotionWitness?.cycles.some(cycle =>
+      cycle.start >= triggerWall && cycle.url === href && cycle.end && (!source || source.document !== cycle.document || cycle.id > source.floor)),
+      entry, { timeout: 2500 });
     await cast.stop();
     stopped = true;
     stage = 'read settled and compositor evidence';
     const settled = await snapshot(page, `${id}-settled`);
-    const cycles = await page.evaluate(floor => window.__paperMotionWitness.cycles.filter(cycle => cycle.id > floor), cycleFloor);
+    const cycles = await page.evaluate(entryCycles, entry);
     assert.equal(cycles.length, 1, `${id}: duplicate entry cycle`);
     const { start, end, frames, finished } = cycles[0];
-    proof.lifecycle = { url: cycles[0].url, start, end, duration: end - start, paint: await page.evaluate(() => performance.getEntriesByType('paint').map(({ name, startTime }) => ({ name, startTime }))) };
+    proof.lifecycle = { url: cycles[0].url, document: cycles[0].document, sourceCycle, triggerWall, start, end, duration: end - start, paint: await page.evaluate(() => performance.getEntriesByType('paint').map(({ name, startTime }) => ({ name, startTime }))) };
     proof.windowEvents = await page.evaluate(start => window.__paperMotionWitness.events.filter(event => event.wall >= start - 500), start);
     const settledMetrics = png(settled.bytes);
     proof.settled = { file: settled.file, hash: settled.hash };
@@ -820,7 +854,7 @@ async function motionEntry(row, { id, url, trigger = 'direct', target = null }) 
       proof.finalWitness = await page.evaluate(() => {
         const witness = window.__paperMotionWitness;
         return { url: location.href, writing: document.documentElement.hasAttribute('data-writing'),
-          cycles: witness?.cycles.map(({ id, url, start, end, frames }) => ({ id, url, start, end,
+          cycles: witness?.cycles.map(({ id, document, url, start, end, frames }) => ({ id, document, url, start, end,
             frameCount: frames.length, firstFrame: frames[0]?.wall, lastFrame: frames.at(-1)?.wall })),
           writingEdges: witness?.writingEdges, events: witness?.events };
       }).catch(error => ({ error: error.message }));
@@ -1511,7 +1545,7 @@ async function reflowCase(row) {
 }
 
 async function nativeZoom(row) {
-  const headed = await chromium.launch({ channel: 'chrome', headless: false, args: ['--window-size=1440,900'] });
+  const headed = await chromium.launch({ channel: 'chrome', headless: false, args: ['--window-size=1440,900', '--disable-gpu', '--disable-dev-shm-usage'] });
   const ctx = await headed.newContext({ viewport: null, reducedMotion: 'reduce' });
   const xdo = (...args) => execFileSync('xdotool', args, { encoding: 'utf8' }).trim();
   const desktopKeys = (...keys) => xdo('key', '--clearmodifiers', ...keys);
@@ -1546,33 +1580,69 @@ async function nativeZoom(row) {
     assert.deepEqual(row.at100.outer, row.at200.outer);
     assert.ok(Math.abs(row.at100.viewport[0] - 2 * row.at200.viewport[0]) <= 3);
 
-    // A root-window X11 capture includes actual browser chrome and popup. OCR
-    // confirms the label on those pixels, independent of the DOM or DPR oracle.
-    const takeDesktop = async filename => {
-      const destination = resolve(output, filename);
-      execFileSync('import', ['-window', 'root', destination]);
-      const bytes = await readFile(destination);
-      let text = '';
-      try { text = execFileSync('tesseract', [destination, 'stdout', '--psm', '11'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }); }
-      catch (error) { text = `OCR unavailable: ${error.code ?? error.message}`; }
-      return { file: filename, sha256: sha(bytes), text };
+    // Preserve full native captures, with separate OCR of the expected Chrome popup region.
+    const desktopBounds = Object.fromEntries(row.window.split('\n').filter(line => line.includes('=')).map(line => line.split('=')));
+    const ocr = (destination, psm) => {
+      try { return execFileSync('tesseract', [destination, 'stdout', '--psm', String(psm)], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }); }
+      catch (error) { return `OCR unavailable: ${error.code ?? error.message}`; }
     };
+    const takeDesktop = async (filename, readMenu = false) => {
+      const destination = resolve(output, filename);
+      let acquisition = 'scrot';
+      try { execFileSync('scrot', ['--overwrite', destination], { stdio: 'ignore' }); }
+      catch {
+        acquisition = 'ImageMagick root-window fallback';
+        execFileSync('import', ['-window', 'root', destination]);
+      }
+      const receipt = { file: filename, sha256: sha(await readFile(destination)), acquisition, text: ocr(destination, 11) };
+      if (readMenu) {
+        const file = filename.replace(/\.png$/, '-menu-crop.png');
+        const crop = resolve(output, file);
+        const x = Math.max(0, Number(desktopBounds.X) + Number(desktopBounds.WIDTH) - 460);
+        const y = Math.max(0, Number(desktopBounds.Y) + 50);
+        execFileSync('convert', [destination, '-crop', `460x510+${x}+${y}`, '+repage', '-resize', '170%', crop]);
+        receipt.menuCrop = { file, sha256: sha(await readFile(crop)), text: ocr(crop, 6) };
+      }
+      return receipt;
+    };
+    const sawZoomLabel = receipt => /\bzoom\b[^\n]{0,44}200\s*%/i.test(receipt.menuCrop?.text || '') ||
+      /\bzoom\b[^\n]{0,44}200\s*%/i.test(receipt.text);
+    await page.waitForTimeout(350);
+    row.desktopBeforeMenu = await takeDesktop('desktop-native-zoom-200-preflight.png');
+    row.desktopPainted = /python|concept visuals|for loops/i.test(row.desktopBeforeMenu.text);
+    if (!row.desktopPainted) {
+      const { file, hash } = await snapshot(page, 'desktop-native-zoom-200-content-diagnostic');
+      row.pageCaptureDiagnostic = { file, hash };
+    }
     desktopKeys('alt+f');
-    await page.waitForTimeout(240);
-    const menu = await takeDesktop('desktop-native-zoom-200-menu-key.png');
-    row.menu = [menu];
-    if (!(/200\s*%/.test(menu.text) && /zoom/i.test(menu.text))) {
+    await page.waitForTimeout(450);
+    row.menu = [await takeDesktop('desktop-native-zoom-200-menu-key.png', true)];
+    if (!row.menu.some(sawZoomLabel)) {
       desktopKeys('Escape');
-      const geometry = Object.fromEntries(row.window.split('\n').filter(line => line.includes('=')).map(line => line.split('=')));
-      const x = Number(geometry.X) + Number(geometry.WIDTH) - 18;
-      const y = Number(geometry.Y) + 61;
+      const x = Number(desktopBounds.X) + Number(desktopBounds.WIDTH) - 20;
+      const y = Number(desktopBounds.Y) + 61;
       xdo('mousemove', String(x), String(y), 'click', '1');
-      await page.waitForTimeout(240);
-      row.menu.push(await takeDesktop('desktop-native-zoom-200-menu-pointer.png'));
+      await page.waitForTimeout(450);
+      row.menu.push(await takeDesktop('desktop-native-zoom-200-menu-pointer.png', true));
     }
     desktopKeys('Escape');
-    row.chromeZoomLabelSeen = row.menu.some(image => /200\s*%/.test(image.text) && /zoom/i.test(image.text));
+    row.chromeZoomLabelSeen = row.menu.some(sawZoomLabel);
 
+    const nativeEvents = [];
+    await page.exposeFunction('recordPaperNativeInput', event => nativeEvents.push(event));
+    await page.evaluate(() => {
+      const label = target => target instanceof HTMLElement ? target.getAttribute('aria-label') || target.innerText.trim().slice(0, 90) : '';
+      for (const type of ['keydown', 'focusin']) {
+        window.addEventListener(type, event => {
+          const target = event.target;
+          const box = target instanceof HTMLElement ? target.getBoundingClientRect() : null;
+          window.recordPaperNativeInput({ type, trusted: event.isTrusted, key: event.key, label: label(target),
+            tag: target?.tagName, documentFocused: document.hasFocus(), menu: Boolean(target?.closest?.('[role="menu"]')),
+            rail: Boolean(target?.closest?.('.js-sidebar')), rect: box && [box.left, box.top, box.right, box.bottom] });
+        }, { capture: true });
+      }
+    });
+    row.nativeEvents = nativeEvents;
     await settings(page).focus();
     desktopKeys('Return');
     await page.getByRole('menu').waitFor();
@@ -1584,9 +1654,28 @@ async function nativeZoom(row) {
     desktopKeys('Escape');
     await page.getByRole('menu').waitFor({ state: 'hidden' });
 
+    const gear = settings(page);
+    await gear.evaluate(el => new Promise((resolve, reject) => {
+      const deadline = performance.now() + 2200;
+      const check = () => {
+        if (document.activeElement === el && document.hasFocus()) return resolve();
+        if (performance.now() >= deadline) return reject(Error('Native Esc did not return focus to Settings'));
+        requestAnimationFrame(check);
+      };
+      check();
+    }));
+    row.restoredSettings = await geometry(page);
     const next = forLoopAdvance(page);
-    await tabTo(page, next);
-    desktopKeys('shift+Tab', 'Tab');
+    await forLoopStep(page, 'Create List').waitFor();
+    let targetFocused = false;
+    for (let i = 0; i < 100; i++) {
+      desktopKeys('Tab');
+      await page.waitForTimeout(35);
+      targetFocused = await next.evaluate(el => document.hasFocus() && el === document.activeElement);
+      if (targetFocused) break;
+    }
+    assert.ok(targetFocused, 'Native X11 Tab did not reach the exact For Loop workbench control; inspect nativeEvents');
+    assert.ok(nativeEvents.some(event => event.type === 'keydown' && event.trusted && event.key === 'Tab'), 'No trusted native Tab reached the document');
     row.traceImmediate = await geometry(page);
     await page.waitForTimeout(260);
     row.traceSettled = await geometry(page);
@@ -1599,6 +1688,20 @@ async function nativeZoom(row) {
     row.traceImage = await takeDesktop('desktop-native-zoom-200-python.png');
     assert.ok(point && row.traceSettled.focus.visible && point.bottom > 0 && point.top < row.at200.viewport[1]);
     assert.equal(row.traceWheel.scroll[0], row.traceSettled.scroll[0]);
+    row.tracePhysical = await next.evaluate(el => {
+      const { left, right, top, bottom, width, height } = el.getBoundingClientRect();
+      const hits = [[.5,.5],[.22,.32],[.78,.32],[.22,.68],[.78,.68]].map(([x,y]) =>
+        el.contains(document.elementFromPoint(left + x * width, top + y * height)));
+      return { focus: el === document.activeElement && document.hasFocus(), visible: el.matches(':focus-visible'),
+        rect: [left,top,right,bottom], viewport: [innerWidth,innerHeight], hits };
+    });
+    assert.ok(row.tracePhysical.focus && row.tracePhysical.visible && row.tracePhysical.hits.every(Boolean),
+      'The focused For Loop control must be physically visible and hit-testable at native 200% zoom');
+    desktopKeys('Return');
+    await forLoopStep(page, 'Start For Loop').waitFor();
+    assert.equal(await forLoopStep(page, 'Create List').count(), 0);
+    row.traceActivated = await forLoopStep(page, 'Start For Loop').innerText();
+    acquire(row.desktopPainted, 'X11 preflight did not capture recognizable rendered Chrome content');
     assert.ok(row.chromeZoomLabelSeen, 'X11 chrome capture did not show a zoom menu and the 200% label');
   } finally { await ctx.close(); await headed.close(); }
 }
