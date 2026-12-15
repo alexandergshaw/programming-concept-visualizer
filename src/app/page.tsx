@@ -286,7 +286,7 @@ export default function LandingPage() {
           ))}
         </Box>
 
-        {!q && filter === 'all' && <LearningPaths />}
+        <LearningPaths hidden={Boolean(q) || filter !== 'all'} />
 
         {/* Results */}
         {q ? (
