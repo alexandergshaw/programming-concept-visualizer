@@ -342,6 +342,8 @@ async function installMotionWitness(context) {
     const cycles = [];
     const events = [];
     const writingEdges = [];
+    const settlementListeners = new Set();
+    const pointCache = new WeakMap();
     let active;
     let nextCycle = 0;
     const wallTime = () => performance.timeOrigin + performance.now();
@@ -354,14 +356,19 @@ async function installMotionWitness(context) {
     const shape = node => node && ['tagName', 'd', 'points', 'x1', 'x2', 'y1', 'y2', 'cx', 'cy', 'r', 'width', 'height']
       .map(key => key === 'tagName' ? node.tagName : node.getAttribute(key)).join('|');
     const points = node => {
-      const length = node.getTotalLength();
       const matrix = node.getScreenCTM();
       if (!matrix) return [];
-      return Array.from({ length: 15 }, (_, index) => {
+      const key = [shape(node), matrix.a, matrix.b, matrix.c, matrix.d, matrix.e, matrix.f, innerWidth, innerHeight].join(':');
+      const prior = pointCache.get(node);
+      if (prior?.key === key) return prior.pixels;
+      const length = node.getTotalLength();
+      const pixels = Array.from({ length: 15 }, (_, index) => {
         const point = node.getPointAtLength(length * (index + .5) / 15);
         const pixel = new DOMPoint(point.x, point.y).matrixTransform(matrix);
         return [round(pixel.x), round(pixel.y)];
       }).filter(([x, y]) => x >= 2 && y >= 2 && x < innerWidth - 2 && y < innerHeight - 2);
+      pointCache.set(node, { key, pixels });
+      return pixels;
     };
     const rectForPoints = points => ({
       left: Math.min(...points.map(pair => pair[0])) - 3, top: Math.min(...points.map(pair => pair[1])) - 3,
@@ -425,16 +432,24 @@ async function installMotionWitness(context) {
         opacity: Number(style.opacity), visible: style.visibility === 'visible' };
     };
     const visibleChrome = () => {
-      const headings = [...document.querySelectorAll('h1, h2, h3, h4, h5')].filter(el => {
+      const headings = [];
+      for (const el of document.querySelectorAll('h1, h2, h3, h4, h5')) {
         const rect = box(el);
-        return visibleBox(rect) && getComputedStyle(el).visibility === 'visible' && el.textContent.trim();
-      }).map(el => el.textContent.trim().slice(0, 100));
-      const hitButtons = [...document.querySelectorAll('button, a[href], input, [role="button"]')].filter(el => {
+        if (visibleBox(rect) && getComputedStyle(el).visibility === 'visible' && el.textContent.trim()) {
+          headings.push(el.textContent.trim().slice(0, 100));
+          if (headings.length === 10) break;
+        }
+      }
+      const hitButtons = [];
+      for (const el of document.querySelectorAll('button, a[href], input, [role="button"]')) {
         const r = box(el);
-        return r.width >= 24 && r.height >= 24 && r.top >= 0 && r.bottom <= innerHeight &&
-          el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
-      }).slice(0, 12).map(el => el.getAttribute('aria-label') ?? el.textContent?.trim().slice(0, 80));
-      return { headings: headings.slice(0, 10), hitButtons };
+        if (r.width >= 24 && r.height >= 24 && r.top >= 0 && r.bottom <= innerHeight &&
+          el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2))) {
+          hitButtons.push(el.getAttribute('aria-label') ?? el.textContent?.trim().slice(0, 80));
+          if (hitButtons.length === 12) break;
+        }
+      }
+      return { headings, hitButtons };
     };
     const stableValues = () => {
       const selectors = [`${workbench} pre`, '[aria-label="Python code"]', '[aria-label="Current step"]', '.js-content-inner table', '[data-visual-scene] output'];
@@ -452,7 +467,7 @@ async function installMotionWitness(context) {
       if (active !== cycle || cycle.frames.length >= 140) return;
       // Limit expensive geometry/style sampling. Marker edges and compositor
       // frames remain independent of this sampling cadence.
-      if (!cycle.frames.length || wallTime() - cycle.frames.at(-1).wall >= 45) cycle.frames.push(sample());
+      if (!cycle.frames.length || wallTime() - cycle.frames.at(-1).wall >= 75) cycle.frames.push(sample());
       requestAnimationFrame(() => record(cycle));
     };
     const sync = mutations => {
@@ -471,9 +486,11 @@ async function installMotionWitness(context) {
           requestAnimationFrame(() => record(cycle));
         } else if (!now && active) {
           active.end = wall;
-          // Within a multi-edge callback the DOM already reflects the last edge.
-          active.finished = index === edges.length - 1 ? sample() : null;
+          // End recording must not perform another deep forced style pass in
+          // this observer. The caller records a separate settled DOM witness.
+          const completed = active;
           active = undefined;
+          for (const listener of settlementListeners) listener(completed);
         }
       }
     };
@@ -483,7 +500,22 @@ async function installMotionWitness(context) {
       events.push({ type, wall: wallTime(), scroll: [scrollX, scrollY], viewport: [innerWidth, innerHeight],
         trusted: event.isTrusted, tag: event.target?.tagName ?? 'document' });
     }, { passive: true, capture: true });
-    window.__paperMotionWitness = { document: performance.timeOrigin, cycles, sample, events, writingEdges };
+    const waitForSettlement = ({ source, href, triggerWall }) => {
+      const matches = cycle => cycle.end && cycle.start >= triggerWall && cycle.url === href &&
+        (!source || source.document !== cycle.document || cycle.id > source.floor);
+      if (cycles.some(matches)) return Promise.resolve(true);
+      return new Promise(resolve => {
+        const finish = result => {
+          clearTimeout(timer);
+          settlementListeners.delete(listener);
+          resolve(result);
+        };
+        const listener = cycle => { if (matches(cycle)) finish(true); };
+        const timer = setTimeout(() => finish(false), 6500);
+        settlementListeners.add(listener);
+      });
+    };
+    window.__paperMotionWitness = { document: performance.timeOrigin, cycles, sample, events, writingEdges, waitForSettlement };
   }, { brushParts, textTargets, workbench });
 }
 
@@ -750,16 +782,23 @@ async function motionEntry(row, { id, url, trigger = 'direct', target = null }) 
     }));
     proof.during = live;
     stage = 'observe entrance settlement';
-    await page.waitForFunction(({source, href, triggerWall}) => window.__paperMotionWitness?.cycles.some(cycle =>
-      cycle.start >= triggerWall && cycle.url === href && cycle.end && (!source || source.document !== cycle.document || cycle.id > source.floor)),
-      entry, { timeout: 4000 });
+    const ended = await page.evaluate(details => window.__paperMotionWitness.waitForSettlement(details), entry);
+    if (!ended) {
+      const marker = await page.evaluate(() => ({ active: document.documentElement.hasAttribute('data-writing'),
+        lastStart: window.__paperMotionWitness.writingEdges.findLast(edge => edge.writing) }));
+      if (marker.active && marker.lastStart?.url === entryURL && marker.lastStart.wall >= triggerWall) {
+        assert.fail(`${id}: writing marker remained active beyond the 1400 ms cap`);
+      }
+      acquire(false, `${id}: no exact marker settlement edge observed`);
+    }
     await cast.stop();
     stopped = true;
     stage = 'read settled and compositor evidence';
     const settled = await snapshot(page, `${id}-settled`);
+    const finished = await page.evaluate(() => window.__paperMotionWitness.sample());
     const cycles = await page.evaluate(entryCycles, entry);
     assert.equal(cycles.length, 1, `${id}: duplicate entry cycle`);
-    const { start, end, frames, finished } = cycles[0];
+    const { start, end, frames } = cycles[0];
     proof.lifecycle = { url: cycles[0].url, document: cycles[0].document, sourceCycle, triggerWall, start, end, duration: end - start, paint: await page.evaluate(() => performance.getEntriesByType('paint').map(({ name, startTime }) => ({ name, startTime }))) };
     proof.windowEvents = await page.evaluate(start => window.__paperMotionWitness.events.filter(event => event.wall >= start - 500), start);
     const settledMetrics = png(settled.bytes);
@@ -1496,16 +1535,40 @@ async function materialsCase(row) {
         ['x1', 'y1', 'x2', 'y2', 'stroke'].map(attribute => mark.getAttribute(attribute))));
       const beforeDraw = await traceState();
       assert.equal(beforeDraw.length, 0, 'Fresh Turtle playground already contains strokes');
+      const beforePixels = await turtle.screenshot();
       await forward.click();
       await playground.getByText('position: (50, 0)', { exact: true }).waitFor();
-      await turtle.locator(strokes).waitFor();
+      // SVG horizontal line geometry has a zero-height client rect even
+      // though its 3px stroke is visible. Observe attachment then raster ink.
+      await turtle.locator(strokes).waitFor({ state: 'attached' });
       const afterDraw = await traceState();
       assert.equal(afterDraw.length, 1, 'Forward 50 must add one authentic pen segment');
       const [x1, y1, x2, y2, stroke] = afterDraw[0];
       assert.ok([x1, y1, x2, y2].every(value => value !== null && Number.isFinite(Number(value))) && stroke);
       assert.equal(Number(x2) - Number(x1), 50);
       assert.equal(y1, y2);
-      proof.turtle = { before: beforeDraw, after: afterDraw };
+      const afterPixels = await turtle.screenshot();
+      const beforeRaster = png(beforePixels);
+      const afterRaster = png(afterPixels);
+      assert.deepEqual([afterRaster.width, afterRaster.height], [beforeRaster.width, beforeRaster.height]);
+      const viewBox = (await turtle.getAttribute('viewBox')).split(/\s+/).map(Number);
+      assert.deepEqual(viewBox.slice(0, 2), [0, 0]);
+      const scaleX = (afterRaster.width - 2) / viewBox[2];
+      const scaleY = (afterRaster.height - 2) / viewBox[3];
+      const center = 1 + Number(y1) * scaleY;
+      // The center of the new segment excludes both turtle positions and
+      // verifies that actual pen ink changed in the stroke's raster corridor.
+      const strokeCorridor = { left: 1 + (Number(x1) + 21) * scaleX, right: 1 + (Number(x1) + 28) * scaleX,
+        top: center - 3, bottom: center + 4 };
+      const rasterWitness = patchMetrics(beforeRaster, afterRaster, strokeCorridor);
+      const rasterFiles = await Promise.all([['before', beforePixels], ['after', afterPixels]].map(async ([phase, bytes]) => {
+        const file = `materials-${theme}-turtle-${phase}.png`;
+        await writeFile(resolve(output, file), bytes);
+        return { file, hash: sha(bytes) };
+      }));
+      proof.turtle = { before: beforeDraw, after: afterDraw, strokeCorridor, rasterWitness, rasterFiles };
+      assert.ok(rasterWitness.changed >= 2 && rasterWitness.definiteInkDelta >= 1,
+        'Turtle attached a line but did not paint darker ink along the real segment');
       const turtleShot = await snapshot(page, `materials-${theme}-turtle`);
       proof.turtle.image = { file: turtleShot.file, hash: turtleShot.hash };
       await ready(page, '/languages/sql?concept=outer-joins', theme);
