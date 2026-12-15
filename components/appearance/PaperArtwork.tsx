@@ -151,21 +151,19 @@ export default function PaperArtwork({ calligraphy }: { calligraphy: boolean }) 
       delete html.dataset.writing;
       return;
     }
-    let clearLines: (() => void) | undefined;
-    let clearContours: (() => void) | undefined;
+    const cleanups: (() => void)[] = [];
     const stop = () => {
       window.clearTimeout(timer);
       motion?.removeEventListener?.('change', stop);
       window.removeEventListener('resize', stop);
       delete html.dataset.writing;
-      clearLines?.();
-      clearContours?.();
+      for (const clear of cleanups.splice(0)) clear();
     };
     const timer = window.setTimeout(stop, 980);
-    clearLines = stageLines();
+    cleanups.push(stageLines());
     // MUI restores attributes on body siblings after Settings closes. Keep the
     // decorative SVG's own aria-hidden on a nested element.
-    clearContours = stageContours(host.current);
+    cleanups.push(stageContours(host.current));
     html.dataset.writing = '';
     motion?.addEventListener?.('change', stop);
     window.addEventListener('resize', stop, { once: true });
