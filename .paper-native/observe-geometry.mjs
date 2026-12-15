@@ -109,6 +109,13 @@ async function chartPage(page, origin, theme, tag) {
       }
       return null;
     };
+    const pointers = new WeakMap();
+    window.addEventListener('mousemove', event => {
+      if (event.target instanceof HTMLCanvasElement) pointers.set(event.target, {
+        trusted: event.isTrusted, coordinates: [event.clientX, event.clientY],
+      });
+    }, true);
+    window.__pairedChartPointer = canvas => pointers.get(canvas) ?? null;
   });
   await open(page, origin, '/skills/programming-basics?concept=big-o-notation', theme);
   const canvas = page.locator('canvas:not([data-season])').first();
@@ -127,8 +134,10 @@ async function chartPage(page, origin, theme, tag) {
         const { x, y, skip } = point.getProps(['x', 'y', 'skip'], true);
         return { x, y, skip: Boolean(skip), nx: (x - left) / (right - left), ny: (y - top) / (bottom - top) };
       }) }));
-    const witness = datasets.flatMap((dataset, datasetIndex) => dataset.points.map((p, index) => ({ ...p, datasetIndex, index })))
-      .find(p => !p.skip && p.nx > .34 && p.nx < .55 && p.ny > .11 && p.ny < .79);
+    const datasetIndex = datasets.findIndex(dataset => dataset.label === 'n²');
+    const index = instance.data.labels.indexOf('500');
+    const target = datasets[datasetIndex]?.points[index];
+    const witness = target && !target.skip ? { ...target, datasetIndex, index } : null;
     if (!witness) throw Error('No visible in-plot data point for native pointer tooltip');
     const rect = canvas.getBoundingClientRect();
     return { rect: rect.toJSON(), frame: canvas.parentElement.getBoundingClientRect().toJSON(), width: instance.width, height: instance.height,
@@ -136,19 +145,35 @@ async function chartPage(page, origin, theme, tag) {
       direction: getComputedStyle(canvas).direction, drawCalls: window.__pairedChartDraws(canvas).slice(-160) };
   });
   const still = await capture(canvas, `${tag}-axes`);
-  const move = chart.witness;
-  await page.mouse.move(chart.rect.left + move.x * chart.rect.width / chart.width, chart.rect.top + move.y * chart.rect.height / chart.height);
-  await page.waitForFunction(canvas => window.__pairedChart(canvas)?.tooltip?.opacity > .9, element);
+  // The element screenshot may scroll after the initial measurement, and chart
+  // layout can settle again after fonts resolve. Refresh viewport coordinates
+  // immediately before a real pointer move to the same source point.
+  const pointer = await canvas.evaluate((canvas, witness) => {
+    const instance = window.__pairedChart(canvas);
+    const point = instance.getDatasetMeta(witness.datasetIndex).data[witness.index];
+    const rect = canvas.getBoundingClientRect();
+    const x = rect.left + point.x * rect.width / instance.width;
+    const y = rect.top + point.y * rect.height / instance.height;
+    return { x, y, scroll: [scrollX, scrollY], rect: rect.toJSON(), hit: document.elementFromPoint(x, y) === canvas };
+  }, chart.witness);
+  assert.ok(pointer.hit, `The same chart point must receive an actual pointer hit at ${JSON.stringify(pointer)}`);
+  await page.mouse.move(pointer.x, pointer.y, { steps: 4 });
+  const hover = { canvas: element, target: chart.witness };
+  await page.waitForFunction(({ canvas, target }) => {
+    const tip = window.__pairedChart(canvas)?.tooltip;
+    return window.__pairedChartPointer(canvas)?.trusted && tip?.opacity > .9 &&
+      tip.dataPoints.some(point => point.datasetIndex === target.datasetIndex && point.dataIndex === target.index);
+  }, hover, { timeout: 6000 });
   const tooltip = await canvas.evaluate(canvas => {
     const state = window.__pairedChart(canvas).tooltip;
-    return { title: state.title, body: state.body, opacity: state.opacity,
+    return { title: state.title, body: state.body, opacity: state.opacity, pointer: window.__pairedChartPointer(canvas),
       data: state.dataPoints.map(({ datasetIndex, dataIndex, label, parsed, formattedValue }) => ({ datasetIndex, dataIndex, label, parsed, formattedValue })),
       drawCalls: window.__pairedChartDraws(canvas).slice(-30) };
   });
   assert.ok(tooltip.data.length && tooltip.body.length && tooltip.opacity > .9);
   const hovered = await capture(canvas, `${tag}-tooltip`);
   assert.notEqual(still.hash, hovered.hash, 'The real mouse hover did not change the chart raster');
-  return { ...chart, still, tooltip, hovered };
+  return { ...chart, still, tooltip, hovered, pointer };
 }
 
 function measure(label, a, b) {

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
@@ -6,9 +7,14 @@ import { platform, release } from 'node:os';
 import { resolve } from 'node:path';
 
 const [base, output, commit, tree] = process.argv.slice(2);
-assert.equal(commit, 'bfd53ab67c981c2172752f6beb933bea0f264fd5');
+assert.match(commit ?? '', /^[a-f0-9]{40}$/);
 assert.match(tree ?? '', /^[a-f0-9]{40}$/);
 assert.ok(base && output, 'Supply origin, output directory, exact commit and verified tree.');
+if (process.env.PAPER_SOURCE_ROOT) {
+  const revisions = execFileSync('git', ['-C', process.env.PAPER_SOURCE_ROOT, 'rev-parse', 'HEAD', 'HEAD^{tree}'],
+    { encoding: 'utf8' }).trim().split(/\s+/);
+  assert.deepEqual(revisions, [commit, tree], 'Source checkout does not match the supplied commit and tree.');
+}
 const origin = new URL(base).origin;
 const { chromium } = createRequire(resolve(process.env.PLAYWRIGHT_PACKAGE ?? 'package.json'))('playwright');
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
@@ -159,10 +165,40 @@ try {
       const authored = await playground.innerText();
       assert.match(authored, /t\.pencolor\("purple"\)/);
       assert.match(authored, /position: \(50, 0\)/);
-      const bytes = await save(row, turtle, mode);
-      const viewBox = (await turtle.getAttribute('viewBox')).split(/\s+/).map(Number);
-      assert.deepEqual(viewBox.slice(0, 2), [0, 0]);
-      const raster = await scanPage.evaluate(async ({ data, x1, y1, viewBox }) => {
+      await turtle.scrollIntoViewIfNeeded();
+      const svgHandle = await turtle.elementHandle();
+      // The CSS transition may still paint the marker over the line after
+      // the position text and SVG presentation attributes have updated.
+      await page.waitForFunction(svg => {
+        const line = svg.querySelector('line[stroke-linecap="round"]:not([data-brush-line])');
+        const marker = svg.querySelector(':scope > g[transform]');
+        if (!line || !marker) return false;
+        const tip = new DOMPoint(line.x2.baseVal.value, line.y2.baseVal.value).matrixTransform(line.getScreenCTM());
+        const center = new DOMPoint().matrixTransform(marker.getScreenCTM());
+        return Math.hypot(tip.x - center.x, tip.y - center.y) <= .25;
+      }, svgHandle);
+      await svgHandle.dispose();
+      const paint = await stroke.evaluate(line => {
+        const svg = line.ownerSVGElement;
+        const marker = svg.querySelector(':scope > g[transform]');
+        const matrix = line.getScreenCTM();
+        const screen = (x, y) => new DOMPoint(x, y).matrixTransform(matrix).toJSON();
+        const box = svg.getBoundingClientRect();
+        const clip = { x: Math.floor(box.left), y: Math.floor(box.top),
+          width: Math.ceil(box.right) - Math.floor(box.left), height: Math.ceil(box.bottom) - Math.floor(box.top) };
+        const [a, b] = [line.x1.baseVal.value, line.x2.baseVal.value];
+        const [y, yEnd] = [line.y1.baseVal.value, line.y2.baseVal.value];
+        const corridor = [screen(a + (b - a) * .36, y), screen(a + (b - a) * .52, y)];
+        return { clip, corridor, endpoint: screen(b, yEnd),
+          markerCenter: new DOMPoint().matrixTransform(marker.getScreenCTM()).toJSON(),
+          screenMatrix: [matrix.a, matrix.b, matrix.c, matrix.d, matrix.e, matrix.f],
+          viewport: [innerWidth, innerHeight], dpr: devicePixelRatio };
+      });
+      assert.ok(Math.hypot(paint.endpoint.x - paint.markerCenter.x, paint.endpoint.y - paint.markerCenter.y) <= .25);
+      assert.ok(paint.clip.x >= 0 && paint.clip.y >= 0 && paint.clip.x + paint.clip.width <= paint.viewport[0]
+        && paint.clip.y + paint.clip.height <= paint.viewport[1] && paint.dpr === 1);
+      const bytes = await save(row, page, mode, paint.clip);
+      const raster = await scanPage.evaluate(async ({ data, paint }) => {
         const image = new Image();
         image.src = 'data:image/png;base64,' + data;
         await image.decode();
@@ -171,12 +207,12 @@ try {
         canvas.height = image.height;
         const context = canvas.getContext('2d');
         context.drawImage(image, 0, 0);
-        const sx = (image.width - 2) / viewBox[2];
-        const sy = (image.height - 2) / viewBox[3];
-        const left = Math.floor(1 + (x1 + 21) * sx);
-        const right = Math.ceil(1 + (x1 + 28) * sx);
-        const top = Math.floor(1 + y1 * sy - 3);
-        const bottom = Math.ceil(1 + y1 * sy + 4);
+        if (image.width !== paint.clip.width || image.height !== paint.clip.height) throw new Error('PNG clip mismatch');
+        const [start, end] = paint.corridor;
+        const left = Math.floor(Math.min(start.x, end.x) - paint.clip.x);
+        const right = Math.ceil(Math.max(start.x, end.x) - paint.clip.x);
+        const top = Math.floor(Math.min(start.y, end.y) - paint.clip.y - 3);
+        const bottom = Math.ceil(Math.max(start.y, end.y) - paint.clip.y + 4);
         const samples = context.getImageData(left, top, right - left, bottom - top).data;
         let purplePixels = 0;
         for (let index = 0; index < samples.length; index += 4) {
@@ -184,8 +220,8 @@ try {
           if (a === 255 && Math.abs(r - 138) <= 5 && Math.abs(g - 43) <= 5 && Math.abs(b - 226) <= 5) purplePixels++;
         }
         return { corridor: [left, top, right, bottom], purplePixels };
-      }, { data: bytes.toString('base64'), x1, y1, viewBox });
-      row.states.push({ mode, ...mark, command: 't.pencolor("purple")', position: [50, 0], ...raster });
+      }, { data: bytes.toString('base64'), paint });
+      row.states.push({ mode, ...mark, command: 't.pencolor("purple")', position: [50, 0], paint, ...raster });
       assert.ok(raster.purplePixels >= 2, 'No actually painted purple pixels in the authored segment corridor.');
     }
   });
