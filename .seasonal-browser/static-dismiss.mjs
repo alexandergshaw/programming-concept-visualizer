@@ -27,37 +27,45 @@ page.on('pageerror', error => evidence.pageErrors.push(error.message));
 
 // Track the live Canvas renderer's own frame callback by observing the task that
 // actually paints. Every instrumented method still calls the native method.
-await context.addInitScript(() => {
+await context.addInitScript(fixedTime => {
+  // Freeze Date for reproducible season selection without wrapping native rAF
+  // or letting a second clock shim replace this frame observer.
+  const NativeDate = window.Date;
+  window.Date = new Proxy(NativeDate, {
+    construct: (target, args, newTarget) => Reflect.construct(target, args.length ? args : [fixedTime], newTarget),
+    apply: () => new NativeDate(fixedTime).toString(),
+    get: (target, key, receiver) => key === 'now' ? () => fixedTime : Reflect.get(target, key, receiver),
+  });
   const request = window.requestAnimationFrame.bind(window);
   const cancel = window.cancelAnimationFrame.bind(window);
   const identifiers = new WeakMap();
-  const seasonal = new Set();
-  const pending = new Map();
-  const timeline = [];
+  const frames = new Map();
+  const canvasOperations = [];
   let next = 1;
   let current;
   window.requestAnimationFrame = callback => {
     if (!identifiers.has(callback)) identifiers.set(callback, next++);
     const token = identifiers.get(callback);
+    const scheduled = performance.now();
     const frame = request(time => {
-      pending.delete(frame);
-      timeline.push({ type: 'run', token, frame, time: performance.now() });
+      const entry = frames.get(frame);
+      entry.ran = performance.now();
+      entry.nativeTime = time;
       const previous = current;
-      current = { token, frame };
+      current = frame;
       try {
-        callback(time);
+        callback.call(window, time);
       } finally {
+        entry.finished = performance.now();
         current = previous;
       }
     });
-    pending.set(frame, token);
-    timeline.push({ type: 'schedule', token, frame, time: performance.now() });
+    frames.set(frame, { frame, token, scheduled, scheduledBy: current ?? null });
     return frame;
   };
   window.cancelAnimationFrame = frame => {
-    const token = pending.get(frame);
-    if (token) timeline.push({ type: 'cancel', token, frame, time: performance.now() });
-    pending.delete(frame);
+    const entry = frames.get(frame);
+    if (entry && entry.ran === undefined && entry.cancelled === undefined) entry.cancelled = performance.now();
     return cancel(frame);
   };
   for (const [method, type] of [['clearRect', 'paint'], ['setTransform', 'measure']]) {
@@ -65,18 +73,29 @@ await context.addInitScript(() => {
     CanvasRenderingContext2D.prototype[method] = function (...args) {
       const result = native.apply(this, args);
       if (this.canvas.matches('canvas[data-season]')) {
-        const frame = current ?? { token: 0, frame: null };
-        seasonal.add(frame.token);
-        timeline.push({ type, ...frame, time: performance.now(), args });
+        canvasOperations.push({ type, frame: current ?? null, time: performance.now(), args });
       }
       return result;
     };
   }
-  window.__seasonalStaticReceipt = () => ({
-    pending: [...pending.entries()].filter(([, token]) => seasonal.has(token)),
-    timeline: timeline.filter(event => seasonal.has(event.token)),
-  });
-});
+  window.__seasonalStaticReceipt = () => {
+    // The minifier may rename the callback. Associate a native frame id only
+    // after its actual 2D Canvas call, then recover its schedule/run record.
+    const sceneFrameIds = new Set(canvasOperations.map(event => event.frame).filter(id => id !== null));
+    const sceneFrames = [...sceneFrameIds].map(id => frames.get(id));
+    const sceneTokens = new Set(sceneFrames.map(entry => entry.token));
+    const pending = [...frames.values()].filter(entry => sceneTokens.has(entry.token) && entry.ran === undefined && entry.cancelled === undefined);
+    const tasks = sceneFrames.flatMap(({ frame, token, scheduled, ran, cancelled, nativeTime, finished }) => [
+      { type: 'schedule', frame, token, time: scheduled },
+      ...(ran !== undefined ? [{ type: 'run', frame, token, time: ran, nativeTime, finished }] : []),
+      ...(cancelled !== undefined ? [{ type: 'cancel', frame, token, time: cancelled }] : []),
+    ]);
+    const timeline = [...tasks, ...canvasOperations].sort((a, b) => a.time - b.time);
+    return { clock: new Date().toISOString(), documentTimeOrigin: performance.timeOrigin, pending, timeline,
+      sceneFrames, attributedCanvasOperations: canvasOperations.length - canvasOperations.filter(event => event.frame === null).length,
+      totalNativeFrames: frames.size, rawNativeFrames: [...frames.values()] };
+  };
+}, Date.parse(date));
 
 async function screenshot(label) {
   const path = join(output, `${id}-${label}.png`);
@@ -184,7 +203,6 @@ async function navigate(path, revisit = false) {
 }
 
 try {
-  await page.clock.setFixedTime(new Date(date));
   evidence.firstResponse = await navigate('/');
   await hint.waitFor();
   await pause(450);
@@ -238,6 +256,21 @@ try {
   const after = counts(evidence.immediate);
   for (const type of eventKinds) assert.equal(after[type] - before[type], 1,
     `Direct reduced-motion dismissal must cause exactly one scene ${type}`);
+  assert.equal(evidence.immediate.frame.clock, new Date(date).toISOString());
+  const oldFrames = new Set(evidence.beforeDismiss.frame.sceneFrames.map(frame => frame.frame));
+  const actualFrames = evidence.immediate.frame.sceneFrames.filter(frame => !oldFrames.has(frame.frame));
+  assert.equal(actualFrames.length, 1, 'Expected exactly one distinct Canvas-associated native callback');
+  const [actual] = actualFrames;
+  assert.ok(Number.isInteger(actual.frame) && Number.isFinite(actual.nativeTime) && Number.isFinite(actual.finished));
+  assert.ok(actual.scheduled > evidence.beforeDismiss.duration && actual.ran >= actual.scheduled);
+  const frameEvents = evidence.immediate.frame.timeline.filter(event => event.frame === actual.frame);
+  assert.deepEqual(frameEvents.map(event => event.type), ['schedule', 'run', 'measure', 'paint']);
+  const [measure, paint] = frameEvents.slice(-2);
+  assert.ok(measure.time >= actual.ran && paint.time <= actual.finished, 'Canvas operations escaped their associated callback');
+  assert.equal(evidence.immediate.frame.attributedCanvasOperations,
+    evidence.immediate.frame.timeline.filter(event => event.type === 'measure' || event.type === 'paint').length,
+    'Seasonal Canvas work ran outside observed native frame callbacks');
+  evidence.dismissCanvasFrame = { ...actual, frameEvents };
   assert.deepEqual(counts(evidence.settled), after, 'The still scene continued frame work after dismissal settled');
   assert.deepEqual(evidence.settled.frame.pending, []);
 
