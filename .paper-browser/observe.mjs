@@ -695,6 +695,14 @@ function contourRaster(track, cast, settledBitmap, end, decode) {
   }, early, middle };
 }
 
+function progressChecks(record) {
+  const offsets = record.progression.filter(frame => frame.animation !== 'none' && Number.isFinite(frame.dash)).map(frame => frame.dash);
+  const distinctOffsets = new Set(offsets).size;
+  const dashTravel = offsets.length ? Math.max(...offsets) - Math.min(...offsets) : 0;
+  return { distinctOffsets, dashTravel, dashProgress: distinctOffsets >= 3 && dashTravel >= .2,
+    rasterProgress: record.earlyToMidOnLine >= 4 && record.midToSettledOnLine >= 4 && record.newlyPaintedOnLine >= 4 };
+}
+
 async function prepositionWitness(page, specimen) {
   await specimen.scrollIntoViewIfNeeded();
   await page.evaluate(async () => {
@@ -859,12 +867,18 @@ async function motionEntry(row, { id, url, trigger = 'direct', target = null }) 
       const assessed = contoursByGeometry(frames, part).map(track => contourRaster(track, registeredCast, settledMetrics, end, decode));
       if (!assessed.length) continue;
       const rank = ({ result }) => Math.min(result.earlyToMidOnLine ?? -1, result.midToSettledOnLine ?? -1, result.newlyPaintedOnLine ?? -1);
-      assessed.sort((a, b) => rank(b) - rank(a) || b.result.progression.length - a.result.progression.length);
+      const supported = ({ result }) => {
+        const checks = progressChecks(result);
+        return Number(checks.dashProgress && checks.rasterProgress);
+      };
+      // A one-pixel scroll can create two stable geometry tracks for one path.
+      // A track must establish both kinds of progress from its own frames.
+      assessed.sort((a, b) => supported(b) - supported(a) || rank(b) - rank(a) || b.result.progression.length - a.result.progression.length);
       const [{ result, early: earlyMark, middle: middleMark }, ...others] = assessed;
       proof.regions[part] = { ...result, alternativeContours: others.map(({ result: alternative }) =>
         ({ rect: alternative.target.rect, capture: alternative.capture,
           earlyToMidOnLine: alternative.earlyToMidOnLine, midToSettledOnLine: alternative.midToSettledOnLine,
-          newlyPaintedOnLine: alternative.newlyPaintedOnLine })) };
+          newlyPaintedOnLine: alternative.newlyPaintedOnLine, progressChecks: progressChecks(alternative) })) };
       if (earlyMark) proof.regions[part].earlyImage = await saveCastFrame(earlyMark, `${id}-${part}-early`, start);
       if (middleMark) proof.regions[part].middleImage = await saveCastFrame(middleMark, `${id}-${part}-mid`, start);
     }
@@ -955,11 +969,8 @@ function requirePaint(proof, keys) {
       'diagram: original mark did not stay painted and distinct from its aria-hidden clone');
     }
     acquire(record.earlyImage && record.middleImage, `${key}: compositor missed the per-contour phase windows`);
-    const offsets = record.progression.filter(frame => frame.animation !== 'none' && Number.isFinite(frame.dash)).map(frame => frame.dash);
-    const dashProgress = new Set(offsets).size >= 3 && Math.max(...offsets) - Math.min(...offsets) >= .2;
-    const rasterProgress = record.earlyToMidOnLine >= 4 && record.midToSettledOnLine >= 4 && record.newlyPaintedOnLine >= 4;
-    record.progressChecks = { distinctOffsets: new Set(offsets).size, dashTravel: offsets.length ? Math.max(...offsets) - Math.min(...offsets) : 0,
-      dashProgress, rasterProgress };
+    record.progressChecks = progressChecks(record);
+    const { rasterProgress, dashProgress } = record.progressChecks;
     if (!rasterProgress) throw new BrushProgressError({ message: `${key}: no actual early-to-middle-to-settled pixels on the brush line` });
     assert.ok(dashProgress, `${key}: no actual evolving brush dash despite changed raster pixels`);
   }
