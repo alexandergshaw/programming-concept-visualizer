@@ -17,7 +17,7 @@ jobs:
     timeout-minutes: 340
     env:
       VISUALIZER_DRIVER_REF: refs/heads/verify-visualizer-seasonal
-      VISUALIZER_CANDIDATE: 50a94013afcc9810555714923b6ba056d1ef3195
+      VISUALIZER_CANDIDATE: 67100d30b22f35068dbbecc1d60a42429ae9a152
       VISUALIZER_NODE_VERSION: '24.24.0'
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2

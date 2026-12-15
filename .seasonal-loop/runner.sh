@@ -44,7 +44,7 @@ receive() {
         return
       fi
     fi
-    sleep 20
+    sleep 5
   done
   echo "No authenticated $stage mailbox batch arrived before the deadline" >&2
   return 1

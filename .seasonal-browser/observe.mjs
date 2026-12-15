@@ -30,6 +30,11 @@ const winter = seasons.winter[0];
 const hint = page => page.getByRole('button', { name: 'Dismiss Seasonal view hint', exact: true });
 const gear = page => page.getByRole('button', { name: 'Settings', exact: true });
 const dialog = page => page.getByRole('dialog', { name: 'Seasonal view', exact: true });
+const forLoopWorkbench = '[id="try-it:-interactive-for-loop"]';
+const forLoop = page => page.locator(forLoopWorkbench)
+  .filter({ has: page.getByRole('heading', { name: 'Try It: Interactive For Loop', exact: true }) });
+const forLoopAdvance = page => forLoop(page).getByRole('button', { name: 'Next Step', exact: true });
+const forLoopCode = page => forLoop(page).locator('pre');
 const observations = [];
 const build = { origin, commit, tree, baseline, baselineCommit: process.env.BROWSER_BASELINE_SHA, timezone,
   started: new Date().toISOString(), system: `${platform()} ${release()}` };
@@ -169,6 +174,187 @@ async function frameSeries(page, row, label, count, spacing, screenshots = []) {
   return frames;
 }
 
+async function nookFrame(page) {
+  return page.locator(scene).evaluate(canvas => {
+    const context = canvas.getContext('2d');
+    const board = canvas.getBoundingClientRect();
+    const nook = document.querySelector('[data-seasonal-nook]').getBoundingClientRect();
+    const density = [canvas.width / board.width, canvas.height / board.height];
+    const point = (x, y) => [Math.floor((x - board.x) * density[0]), Math.floor((y - board.y) * density[1])];
+    const box = rect => ({ x: rect.x, y: rect.y, right: rect.right, bottom: rect.bottom,
+      width: rect.width, height: rect.height });
+    function textRects(element) {
+      if (!element) return [];
+      const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+      const rects = [];
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        if (!node.textContent.trim()) continue;
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        rects.push(...[...range.getClientRects()].map(box));
+      }
+      return rects;
+    }
+    const header = document.querySelector('h1');
+    const annotation = document.querySelector('[data-seasonal-hint] span');
+    const protectedBounds = [
+      ...textRects(header),
+      ...textRects(header?.nextElementSibling),
+      ...textRects(annotation),
+      ...[...document.querySelectorAll('[aria-label="Settings"], [aria-label="Dismiss Seasonal view hint"], [aria-label="Search topics and concepts"]')]
+        .map(element => box(element.getBoundingClientRect())),
+    ];
+    function read(rect, withProtection = false) {
+      const [left, top] = point(rect.x, rect.y);
+      const [right, bottom] = point(rect.right, rect.bottom);
+      const width = Math.max(1, right - left);
+      const height = Math.max(1, bottom - top);
+      const { data } = context.getImageData(left, top, width, height);
+      const colors = new Set();
+      let hash = 2166136261;
+      let painted = 0;
+      let protectedPixels = 0;
+      let squirrelPixels = 0;
+      let squirrelX = 0;
+      let minX = Infinity;
+      let maxX = -Infinity;
+      let minY = Infinity;
+      let maxY = -Infinity;
+      for (let offset = 0; offset < data.length; offset += 4) {
+        const [r, g, b, alpha] = data.subarray(offset, offset + 4);
+        if (alpha < 32) continue;
+        const index = offset / 4;
+        const x = board.x + (left + index % width + .5) / density[0];
+        const y = board.y + (top + Math.floor(index / width) + .5) / density[1];
+        const color = ((r << 16) | (g << 8) | b) >>> 0;
+        painted++;
+        hash = Math.imul(hash ^ index ^ (color << 8) ^ alpha, 16777619);
+        colors.add(color);
+        minX = Math.min(minX, x);
+        maxX = Math.max(maxX, x);
+        minY = Math.min(minY, y);
+        maxY = Math.max(maxY, y);
+        if (withProtection && protectedBounds.some(bounds =>
+          x > bounds.x + 1 && x < bounds.right - 1 && y > bounds.y + 1 && y < bounds.bottom - 1)) {
+          protectedPixels++;
+        }
+        if (alpha > 230 && (color === 0xa76446 || color === 0xd48d65)) {
+          squirrelPixels++;
+          squirrelX += x;
+        }
+      }
+      return { bounds: box(rect), painted, hash, distinctColors: colors.size, protectedPixels, squirrelPixels,
+        squirrelCenter: squirrelPixels ? squirrelX / squirrelPixels : null,
+        contour: painted ? { left: minX, right: maxX, top: minY, bottom: maxY } : null };
+    }
+    const edges = [
+      { x: 0, y: 60, right: 12, bottom: innerHeight - 65, width: 12, height: innerHeight - 125 },
+      { x: innerWidth - 12, y: 60, right: innerWidth, bottom: innerHeight - 65, width: 12, height: innerHeight - 125 },
+    ];
+    return { nook: read(nook, true), edges: edges.map(rect => read(rect)), protectedBounds,
+      title: box(header.getBoundingClientRect()), viewport: [innerWidth, innerHeight], buffer: [canvas.width, canvas.height],
+      season: canvas.dataset.season, motion: canvas.dataset.motion, elapsed: performance.now() };
+  });
+}
+
+async function compactSeason(page, row, season, action) {
+  row.response = await go(page, '/');
+  await activeScene(page, season);
+  await hint(page).waitFor();
+  const nook = page.locator('[data-seasonal-nook]');
+  await nook.waitFor();
+  assert.equal((await viewport(page)).width, 320);
+  await page.getByRole('heading', { name: 'Concept Visuals', exact: true }).waitFor();
+  await page.waitForFunction(() => {
+    const path = document.querySelector('[data-seasonal-hint] svg path[pathLength="1"]');
+    return path && parseFloat(getComputedStyle(path).strokeDashoffset) === 0;
+  });
+  row.freshCue = await cue(page);
+  row.freshPaint = await nookFrame(page);
+  await capture(page, row, 'fresh-composition');
+  assert.deepEqual(row.freshCue.words, ['Seasonal view', 'Change it in Settings']);
+  assert.ok(row.freshCue.distance >= 4 && row.freshCue.distance <= 16, 'Compact arrow tip must end 4–16 CSS px from Settings');
+  assert.ok(row.freshCue.strokeGearDistance > 2 && row.freshCue.strokeAnnotationDistance > 1,
+    'Compact arrow stroke covers Settings or the cue annotation');
+  const boxFits = rect => rect.left >= -1 && rect.top >= -1 && rect.right <= 321 && rect.bottom <= 901;
+  for (const box of [row.freshCue.annotation, row.freshCue.dismiss, row.freshCue.gear]) assert.ok(boxFits(box));
+  assert.ok(row.freshCue.annotation.bottom < row.freshPaint.title.y, 'Compact annotation covers the landing title');
+  assert.ok(row.freshPaint.nook.painted >= 40 && row.freshPaint.nook.distinctColors >= 4,
+    'Fresh compact view is missing visible multicolor painted artwork beside the cue');
+  assert.equal(row.freshPaint.nook.protectedPixels, 0, 'Fresh painted contour overlaps protected annotation, text or controls');
+  if (season === 'spring') assert.ok(row.freshPaint.nook.squirrelPixels > 4, 'Spring has no visible squirrel paint in the fresh nook');
+
+  await tabTo(page, hint(page));
+  row.dismissFocus = await focus(page);
+  assert.ok(row.dismissFocus.visible && row.dismissFocus.hits[0], 'Dismiss control misses visible, hittable keyboard focus');
+  await page.keyboard.press('Space');
+  await hint(page).waitFor({ state: 'detached' });
+  await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Settings');
+  row.returnFocus = await focus(page);
+  assert.ok(row.returnFocus.visible && row.returnFocus.hits[0], 'Settings did not recover visible keyboard focus');
+  await pause(1100);
+  row.dismissedPaint = await nookFrame(page);
+  await capture(page, row, 'dismissed-cue-composition');
+  assert.ok(row.dismissedPaint.nook.painted >= row.freshPaint.nook.painted * .8, 'Compact scene disappeared after dismissal');
+
+  await settings(page, 'keyboard');
+  await dialog(page).getByRole('radio', { name: 'Animated', exact: true }).waitFor();
+  assert.ok(await dialog(page).getByRole('radio', { name: 'Animated', exact: true }).isChecked());
+  const trigger = dialog(page).getByRole('button', { name: action, exact: true });
+  await tabTo(page, trigger);
+  row.actionFocus = await focus(page);
+  assert.ok(row.actionFocus.visible && row.actionFocus.hits[0], 'Seasonal action is clipped or occluded in Settings');
+  await page.evaluate(() => {
+    window.__seasonalCompactAction = [];
+    window.addEventListener('pcv:seasonal:stir', () => window.__seasonalCompactAction.push(performance.now()), { once: true });
+  });
+  await page.keyboard.press('Enter');
+  await dialog(page).waitFor({ state: 'hidden' });
+  await painted(page);
+  row.actionDispatch = await page.evaluate(() => window.__seasonalCompactAction);
+  assert.equal(row.actionDispatch.length, 1, 'Visible Settings action did not send its seasonal interaction');
+  row.reaction = [];
+  for (let frame = 0; frame < 11; frame++) {
+    row.reaction.push(await nookFrame(page));
+    if ([0, 3, 7, 10].includes(frame)) await capture(page, row, `action-composition-${frame}`);
+    if (frame < 10) await pause(180);
+  }
+  assert.ok(row.reaction.every(frame => frame.nook.painted >= 40 && frame.nook.protectedPixels === 0));
+  if (season === 'spring') {
+    const centers = row.reaction.flatMap(frame => frame.nook.squirrelCenter ?? []);
+    assert.ok(centers.length >= 8 && Math.max(...centers) - Math.min(...centers) >= 8,
+      'Call the squirrel did not visibly move the painted squirrel through the compact nook');
+  } else {
+    const windy = row.reaction.map(frame => frame.edges.map(edge => edge.hash).join('/'));
+    assert.ok(new Set(windy).size >= 6 && row.reaction.every(frame => frame.edges.some(edge => edge.painted >= 10)),
+      'Send a gust did not change painted autumn foliage along the compact viewport margins');
+  }
+
+  await settings(page, 'keyboard');
+  await dialog(page).getByRole('radio', { name: 'Still', exact: true }).check();
+  await done(page);
+  await activeScene(page, season, 'still');
+  await painted(page);
+  row.still = [await nookFrame(page)];
+  await capture(page, row, 'still-composition');
+  await pause(600);
+  row.still.push(await nookFrame(page));
+  assert.equal(row.still[1].nook.hash, row.still[0].nook.hash, 'Still artwork continued to animate after repaint');
+  assert.deepEqual(row.still[1].edges.map(edge => edge.hash), row.still[0].edges.map(edge => edge.hash));
+  assert.ok(row.still[0].nook.painted >= 40 && row.still[0].nook.protectedPixels === 0);
+  await page.setViewportSize({ width: 321, height: 900 });
+  await page.waitForFunction(() => Math.abs(document.querySelector('canvas[data-season]').width / Math.min(devicePixelRatio, 1.5) - 321) < 1);
+  row.stillResize = await nookFrame(page);
+  await page.setViewportSize({ width: 320, height: 900 });
+  await page.waitForFunction(() => Math.abs(document.querySelector('canvas[data-season]').width / Math.min(devicePixelRatio, 1.5) - 320) < 1);
+  await painted(page);
+  row.restoredPaint = await nookFrame(page);
+  await capture(page, row, 'still-repainted-320-composition');
+  assert.ok(row.stillResize.nook.painted >= 40 && row.restoredPaint.nook.painted >= 40);
+  assert.equal(row.restoredPaint.nook.hash, row.still[0].nook.hash, 'Returning to 320px did not restore the still composition');
+  assert.equal(await hint(page).count(), 0);
+}
+
 async function cue(page) {
   return hint(page).evaluate(button => {
     const container = button.parentElement;
@@ -267,14 +453,14 @@ async function viewport(page) {
 }
 
 async function layout(page) {
-  return page.evaluate(() => {
+  return page.evaluate(workbenchSelector => {
     const selectors = { title: '[data-seasonal-content] h1, .js-content-inner h1, main h1',
-      column: '.js-content-inner, main', workbench: '#interactive-example', code: 'pre[aria-label="Python code"]',
-      step: '[aria-label="Current step"]', toolbar: '.MuiAppBar-root .MuiToolbar-root, .js-toolbar', sidebar: 'aside' };
+      column: '.js-content-inner, main', workbench: workbenchSelector, code: `${workbenchSelector} pre`,
+      step: `${workbenchSelector} pre + div`, toolbar: '.MuiAppBar-root .MuiToolbar-root, .js-toolbar', sidebar: 'aside' };
     return Object.fromEntries(Object.entries(selectors).map(([key, selector]) => [
       key, document.querySelector(selector)?.getBoundingClientRect().toJSON() ?? null,
     ]));
-  });
+  }, forLoopWorkbench);
 }
 
 async function dialogGeometry(page) {
@@ -398,6 +584,12 @@ try {
 
   await sample(browser, 'discover-landing', (page, row) => discovery(page, row, '/', 'dismiss'));
   await sample(browser, 'discover-lesson', (page, row) => discovery(page, row, python, 'gear'));
+
+  for (const season of ['spring', 'autumn']) {
+    const [date, action] = seasons[season];
+    await sample(browser, `compact-320-${season}`, (page, row) => compactSeason(page, row, season, action),
+      { date, view: { width: 320, height: 900 } });
+  }
 
   await sample(browser, 'paint-reveal', async (page, row) => {
     row.response = await go(page, guide);
@@ -638,13 +830,17 @@ try {
           await done(page);
         }
       }
-      const advance = page.getByRole('button', { name: 'Next Step', exact: true });
+      const advance = forLoopAdvance(page);
+      await forLoop(page).getByText('Create List:', { exact: true }).waitFor();
       await tabTo(page, advance);
       row.lessonFocus = await focus(page);
       assert.equal(row.lessonFocus.visible, true);
       assert.ok(row.lessonFocus.hits[0], 'Lesson step button is occluded');
       await page.keyboard.press('Enter');
-      await page.getByText(/^Step 2 of /).waitFor();
+      const second = forLoop(page).getByText('Start For Loop:', { exact: true });
+      await second.waitFor();
+      row.lessonStep = await second.textContent();
+      assert.equal(await forLoop(page).getByText('Create List:', { exact: true }).count(), 0);
       row.postScrollPaint = await pixels(page);
       await capture(page, row, 'lesson-after-step');
       if (width < 900) {
@@ -667,16 +863,37 @@ try {
     await page.getByRole('region', { name: 'Learning paths' }).waitFor({ state: 'hidden' });
     await go(page, python);
     await activeScene(page, 'winter');
-    const code = page.locator('pre[aria-label="Python code"] code > span').first();
+    const code = forLoopCode(page);
     await code.scrollIntoViewIfNeeded();
-    const bounds = await code.boundingBox();
+    const source = await code.evaluate(pre => {
+      const walker = document.createTreeWalker(pre, NodeFilter.SHOW_TEXT);
+      for (let text = walker.nextNode(); text; text = walker.nextNode()) {
+        if (!text.textContent.startsWith('fruits = [')) continue;
+        const range = document.createRange();
+        range.setStart(text, 0);
+        range.setEnd(text, 'fruits = ['.length);
+        return { source: text.textContent, bounds: range.getBoundingClientRect().toJSON(),
+          horizontalScroll: pre.scrollLeft, userSelect: getComputedStyle(text.parentElement).userSelect };
+      }
+      return null;
+    });
+    assert.ok(source, 'The first real Python code line was not rendered in the For Loop workbench');
+    assert.equal(source.source, 'fruits = ["apple", "banana", "cherry"]');
+    const { bounds } = source;
+    assert.ok(bounds.width > 30 && bounds.height > 0 && source.userSelect !== 'none', 'Python source text is not selectable');
     const before = await page.evaluate(() => getSelection()?.toString());
-    await page.mouse.move(bounds.x + 38, bounds.y + bounds.height / 2);
+    const y = bounds.y + bounds.height / 2;
+    await page.mouse.move(bounds.x + 1, y);
     await page.mouse.down();
-    await page.mouse.move(bounds.x + Math.min(bounds.width - 2, 116), bounds.y + bounds.height * 1.5, { steps: 10 });
+    await page.mouse.move(bounds.right - 1, y, { steps: 10 });
     await page.mouse.up();
-    row.text = { before, after: await page.evaluate(() => getSelection()?.toString()) };
-    assert.ok(row.text.after?.trim(), 'Real drag left no selected Python text');
+    row.text = { before, source, after: await code.evaluate(pre => {
+      const selection = getSelection();
+      return selection && { text: selection.toString(), spansSource: pre.contains(selection.anchorNode) &&
+        pre.contains(selection.focusNode) };
+    }) };
+    assert.ok(row.text.after?.spansSource && row.text.after.text.startsWith('fruits ='),
+      'Real drag did not select the first Python code line in its own workbench');
     await capture(page, row, 'text-selected');
     const sidebar = page.getByRole('textbox', { name: 'Search concepts' });
     row.sidebarHits = await focusHit(sidebar);
@@ -720,7 +937,7 @@ try {
       await page.setViewportSize({ width: 320, height: 900 });
       row.lessonResponse = await go(page, python);
       await activeScene(page, season);
-      const advance = page.getByRole('button', { name: 'Next Step', exact: true });
+      const advance = forLoopAdvance(page);
       await tabTo(page, advance);
       row.narrowFocus = await focus(page);
       assert.ok(row.narrowFocus.visible && row.narrowFocus.hits[0]);
@@ -762,7 +979,7 @@ if (process.env.BROWSER_NATIVE_ZOOM === '1') {
       for (const label of ['dialog-focus', 'lesson-focus']) {
         if (label === 'lesson-focus') {
           await page.keyboard.press('Escape');
-          await tabTo(page, page.getByRole('button', { name: 'Next Step', exact: true }));
+          await tabTo(page, forLoopAdvance(page));
         }
         const initial = await focus(page);
         const receipt = row[label] = { initial, settled: initial };
