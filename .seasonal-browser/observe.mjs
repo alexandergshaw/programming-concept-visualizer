@@ -938,11 +938,51 @@ try {
       row.lessonResponse = await go(page, python);
       await activeScene(page, season);
       const advance = forLoopAdvance(page);
+      const firstStep = forLoop(page).getByText('Create List:', { exact: true });
+      await firstStep.waitFor();
+      row.narrowInitialStep = await firstStep.textContent();
       await tabTo(page, advance);
-      row.narrowFocus = await focus(page);
-      assert.ok(row.narrowFocus.visible && row.narrowFocus.hits[0]);
-      assert.equal(row.narrowFocus.viewport[0], 320);
+      const inView = state => state.visible && state.hits.every(Boolean) &&
+        state.outline[0] >= -1 && state.outline[1] >= -1 &&
+        state.outline[2] <= state.viewport[0] + 1 && state.outline[3] <= state.viewport[1] + 1;
+      const immediate = await focus(page);
+      row.narrowFocus = immediate;
+      row.narrowFocusSettlement = { immediate, wheel: [] };
+      assert.ok(immediate.visible && immediate.label === 'Next Step');
+      assert.equal(immediate.viewport[0], 320);
+      if (!inView(immediate)) await capture(page, row, 'narrow-lesson-immediate');
+      for (let frame = 0; frame < 7 && !inView(row.narrowFocus); frame++) {
+        await pause(100);
+        row.narrowFocus = await focus(page);
+      }
+      row.narrowFocusSettlement.automatic = row.narrowFocus;
+      for (let attempt = 0; attempt < 4 && !inView(row.narrowFocus); attempt++) {
+        const state = row.narrowFocus;
+        const [, top, , bottom] = state.outline;
+        const [width, height] = state.viewport;
+        if (top >= 0 && bottom <= height) break;
+        const delta = Math.trunc(Math.max(-800, Math.min(800, (top + bottom - height) / 2)));
+        await page.mouse.move(Math.min(width - 15, state.rect.x + state.rect.width / 2), height / 2);
+        await page.mouse.wheel(0, delta);
+        await pause(340);
+        row.narrowFocus = await focus(page);
+        row.narrowFocusSettlement.wheel.push({ delta, after: row.narrowFocus });
+      }
+      const settled = row.narrowFocus;
+      row.narrowFocusSettlement.settled = settled;
+      assert.equal(await advance.evaluate(element => element === document.activeElement), true);
+      assert.equal(settled.label, immediate.label);
+      assert.equal(settled.url, immediate.url);
+      assert.equal(settled.scroll[0], immediate.scroll[0]);
+      assert.equal(settled.viewport[0], 320);
+      assert.ok(inView(settled), 'Narrow keyboard focus remained outside the viewport or failed hit testing.');
       await capture(page, row, 'narrow-lesson-focus');
+      await page.keyboard.press('Enter');
+      const secondStep = forLoop(page).getByText('Start For Loop:', { exact: true });
+      await secondStep.waitFor();
+      row.narrowActivatedStep = await secondStep.textContent();
+      assert.equal(await firstStep.count(), 0);
+      await capture(page, row, 'narrow-lesson-activated');
     }, { date: null });
   }
 } finally {
