@@ -77,7 +77,7 @@ case "${1:-}" in
   stage)
     stage=${2:-}
     case "$stage" in
-      replay|admit|gates|report|report-review|report-accept|postdeploy|postdeploy-observe-review|postdeploy-observe-accept|verify-record|verify-review|whole-change-record|whole-change-review|final-record|final-review|delivery|terminal) ;;
+      restore|report|report-review|report-accept|postdeploy|postdeploy-observe-review|postdeploy-observe-accept|verify-record|verify-review|whole-change-record|whole-change-review|final-record|final-review|delivery|terminal) ;;
       *) exit 2 ;;
     esac
     if [[ $stage == delivery ]]; then
