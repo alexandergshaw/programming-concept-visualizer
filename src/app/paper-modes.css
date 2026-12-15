@@ -71,6 +71,16 @@ html[data-theme='parchment'] {
   border-color: var(--accent-strong);
 }
 
+[data-theme='parchment'] [aria-labelledby='seasonal-theme-label']
+  .MuiFormControlLabel-root:has(input:is([value='calligraphy'], [value='parchment'])) {
+  min-inline-size: 0;
+}
+
+[data-theme='parchment'] [aria-labelledby='seasonal-theme-label']
+  .MuiFormControlLabel-root:has(input:is([value='calligraphy'], [value='parchment'])) .MuiFormControlLabel-label {
+  overflow-wrap: anywhere;
+}
+
 :is([data-theme='calligraphy'], [data-theme='parchment']) ::selection {
   background: var(--accent-bg);
   color: var(--ink);
