@@ -138,6 +138,8 @@ describe('Paper Settings appearances', () => {
     expect(overlay).toHaveAttribute('aria-hidden', 'true');
     expect(overlay?.parentElement).not.toBe(document.body);
     expect(overlay?.querySelectorAll('[data-brush-line="field"]')).toHaveLength(2);
+    const outline = overlay?.querySelector('[data-brush-line="field"][data-brush-pass="0"]');
+    expect(outline).toHaveAttribute('d', expect.stringMatching(/^M .* H .* A .* V .* Z$/));
 
     act(() => window.dispatchEvent(new Event('scroll')));
     expect(root()).toHaveAttribute('data-writing');

@@ -1,4 +1,4 @@
-import { drawGround, drawHangingVine, drawMovingInk, drawPaintEdge, drawParticle, drawShelf, drawSquirrel, type ParticleKind } from './drawSeason';
+import { drawParticle, type ParticleKind } from './drawSeason';
 import type { Season } from './season';
 
 const species: Record<Season, ParticleKind> = {
@@ -12,9 +12,17 @@ const REPOSITION = `${DRAWER_OR_DIALOG}, [data-seasonal-hint]`;
 const wave = (value: number) => Math.sin(value * Math.PI * 2);
 const fraction = (value: number) => value - Math.floor(value);
 const noise = (index: number) => fraction(Math.sin(index * 127.1 + 311.7) * 43758.5453);
+const ease = (value: number) => {
+  const t = Math.max(0, Math.min(1, value));
+  return t * t * (3 - 2 * t);
+};
+
+function response(age: number, rise: number, duration: number, from: number) {
+  if (age < rise) return from + (1 - from) * ease(age / rise);
+  return 1 - ease((age - rise) / (duration - rise));
+}
 
 type Lane = { left: number; width: number };
-type Band = Lane & { top: number; height: number };
 
 export function mountScene(canvas: HTMLCanvasElement, season: Season, animated: boolean, dark: boolean) {
   const context = canvas.getContext('2d');
@@ -25,16 +33,17 @@ export function mountScene(canvas: HTMLCanvasElement, season: Season, animated: 
   let previous = 0;
   let elapsed = 0;
   let stirredAt = -100;
+  let stirredFrom = 0;
   let pointerAt = -100;
+  let pointerFrom = 0;
   let pointerX = 0;
+  let pointerTarget = 0;
   let width = 0;
   let height = 0;
   let dirty = true;
   let covered = false;
   let lanes: Lane[] = [];
-  let shelves: DOMRect[] = [];
-  let ground: Band | undefined;
-  let nook: Band | undefined;
+  let controls: DOMRect[] = [];
 
   function measure(context: CanvasRenderingContext2D) {
     width = canvas.clientWidth;
@@ -53,7 +62,6 @@ export function mountScene(canvas: HTMLCanvasElement, season: Season, animated: 
     const edges = guard && getComputedStyle(guard);
     const paddingLeft = edges ? Number.parseFloat(edges.paddingLeft) || 0 : 0;
     const paddingRight = edges ? Number.parseFloat(edges.paddingRight) || 0 : 0;
-    const paddingBottom = edges ? Number.parseFloat(edges.paddingBottom) || 0 : 0;
     const rail = document.querySelector('.js-sidebar')?.getBoundingClientRect();
     const left = rail && rail.left >= 0 && rail.width > 0 ? Math.max(0, rail.right) : 0;
     const innerLeft = Math.max(left, Math.min(width, (bounds?.left ?? 14) + paddingLeft - 5));
@@ -62,80 +70,22 @@ export function mountScene(canvas: HTMLCanvasElement, season: Season, animated: 
       { left: innerLeft - Math.min(160, innerLeft - left), width: Math.min(160, innerLeft - left) },
       { left: innerRight, width: Math.min(180, width - innerRight) },
     ].filter((lane) => lane.width >= 3);
-    shelves = Array.from(document.querySelectorAll('[data-seasonal-shelf], [data-instruction]'), (node) => node.getBoundingClientRect())
-      .filter((rect) => rect.top >= 62 && rect.top < height && rect.width >= 40).slice(0, 5);
-    const finalGap = bounds ? height - Math.max(62, bounds.bottom - paddingBottom + 8) : 0;
-    ground = finalGap >= 16
-      ? { left: Math.max(left, innerRight - 155), top: height - Math.min(finalGap, 64), width: Math.min(innerRight - left, 155), height: Math.min(finalGap, 64) }
-      : undefined;
-    const trim = document.querySelector('[data-seasonal-nook]')?.getBoundingClientRect();
-    const hint = document.querySelector('[data-seasonal-hint]')?.getBoundingClientRect();
-    nook = undefined;
-    if (trim && trim.top >= 0 && trim.width >= 36 && trim.height > 0) {
-      let start = trim.left;
-      let end = trim.right;
-      if (hint && hint.bottom > trim.top && hint.top < trim.bottom && hint.left < end && hint.right > start) {
-        if (hint.left > start) end = hint.left - 3;
-        else start = hint.right + 3;
-      }
-      if (end - start >= 35) nook = { left: start, width: end - start, top: trim.top, height: trim.height };
-    }
+    controls = Array.from(document.querySelectorAll('.MuiAppBar-root, [aria-label="Settings"], [data-seasonal-hint]'),
+      (node) => node.getBoundingClientRect()).filter((rect) => rect.width > 0 && rect.height > 0);
     covered = !!document.querySelector(DRAWER_OR_DIALOG);
-  }
-
-  function paintBand(context: CanvasRenderingContext2D, band: Band, paint: number, accumulation: number, deliberate: number) {
-    const { left, top, width: span, height: depth } = band;
-    const bottom = top + depth;
-    const stage = animated ? elapsed % 17 : 10;
-    drawPaintEdge(context, season, left, top, span, depth, paint, dark);
-    drawGround(context, season, left, top, span, depth, accumulation, dark);
-    if (span >= 30 && season === 'spring') {
-      const run = deliberate > 0 ? 1 - deliberate : Math.min(1, stage / 2.6);
-      drawSquirrel(context, left + span * (.24 + run * .49), bottom - Math.min(13, depth * .27),
-        Math.min(25, span * .31, depth * .72), 1, animated && run < 1 ? elapsed * 15 : 0, dark);
-    }
-    if (animated && span >= 32 && season === 'autumn' && stage > 9 && stage < 10.1) {
-      const fall = (stage - 9) / 1.1;
-      const treeHeight = Math.min(depth, span * .36, 70);
-      const x = left + Math.min(span, 200) * .73 + treeHeight * .13;
-      drawParticle(context, 'apple', x + fall * 5, bottom - treeHeight * .82 * (1 - fall * fall),
-        Math.max(2, treeHeight * .063), fall * 2, 1, dark);
-    }
   }
 
   function draw(context: CanvasRenderingContext2D) {
     context.clearRect(0, 0, width, height);
     if (covered) return;
 
-    const paint = animated ? 1 - (1 - Math.min(1, elapsed / 2.8)) ** 2 : 1;
-    const accumulation = animated ? Math.min(.94, .3 + paint * .31 + elapsed / 125) : .78;
-    for (const shelf of shelves) {
-      const size = Math.min(150, shelf.width * .48);
-      const start = shelf.right - size - 5;
-      drawPaintEdge(context, season, start, shelf.top - 15, size, 15, paint, dark);
-      // The growing painted front carries the botanical or weather silhouettes.
-      context.save();
-      context.beginPath();
-      context.rect(start, shelf.top - 16, size * Math.max(.08, paint), 16);
-      context.clip();
-      drawShelf(context, season, start, shelf.top, size, accumulation, dark);
-      context.restore();
-      const externalLane = lanes.find(({ left, width: span }) => shelf.right <= left && left - shelf.right <= 12 && span >= 7);
-      if (season === 'spring' && externalLane) {
-        drawHangingVine(context, externalLane.left, shelf.top, externalLane.width, dark);
-      }
-    }
-    const deliberate = Math.max(0, 1 - (elapsed - stirredAt) / 3.5);
-    const passive = Math.max(0, 1 - (elapsed - pointerAt) / 1.5);
-    if (ground) paintBand(context, ground, paint, accumulation, deliberate);
-    if (nook) paintBand(context, nook, paint, accumulation, deliberate);
+    const deliberate = response(elapsed - stirredAt, .46, 4.8, stirredFrom);
+    const passive = response(elapsed - pointerAt, .32, 1.8, pointerFrom);
     for (const lane of lanes) {
       const { left, width: span } = lane;
-      const depth = Math.min(92, Math.max(16, span * .56));
-      paintBand(context, { left, top: height - depth, width: span, height: depth }, paint, accumulation, deliberate);
       context.save();
       context.beginPath();
-      context.rect(left, 57, span, Math.max(0, height - 57));
+      context.rect(left, 0, span, height);
       context.clip();
 
       const count = Math.min(CAP / 2, Math.max(3, Math.round(span / 6)));
@@ -144,21 +94,29 @@ export function mountScene(canvas: HTMLCanvasElement, season: Season, animated: 
         const seed = index + left * .07;
         const spread = .12 + noise(seed + 2) * .76;
         const nearPointer = Math.max(0, 1 - Math.abs(left + span / 2 - pointerX) / 150);
-        const flow = (drift + deliberate * .53 + passive * nearPointer * .29) * wave(elapsed * .52 + noise(seed));
-        const sway = animated ? flow + wave(elapsed * .1 + seed) * .12 : 0;
-        const x = left + span * fraction(spread + sway + 1);
-        const available = Math.max(0, height - 70);
-        const rate = season === 'autumn' ? .044 : season === 'summer' ? .021 : .032;
-        const offset = fraction(noise(seed + 7) + (animated ? elapsed * rate * (.6 + noise(seed + 4)) : 0));
-        const y = 58 + available * (season === 'summer' ? .58 + offset * .41 : offset);
-        const size = Math.min(span * .24, 1.7 + noise(seed + 9) * (season === 'autumn' ? 4.6 : 2.1));
-        const glimmer = season === 'summer' && animated ? .58 + wave(seed + elapsed * .23) * .31 : .79;
-        if (animated && index % 3 === 0) {
-          const strength = Math.min(.95, .18 + deliberate * .63 + passive * .33 + drift * .65);
-          const tilt = season === 'autumn' ? wave(elapsed * .22 + seed) * .6 : .48 + wave(seed) * .45;
-          drawMovingInk(context, season, x, y, size, tilt, strength, dark);
-        }
-        drawParticle(context, species[season], x, y, size, seed + (animated ? elapsed * .42 : 0), glimmer, dark);
+        const flow = (drift + deliberate * .38 + passive * nearPointer * .2) * wave(elapsed * .23 + noise(seed));
+        const sway = animated ? flow + wave(elapsed * .075 + seed) * .13 : 0;
+        const x = left + span * (spread + sway * Math.min(spread, 1 - spread));
+        const margin = 16;
+        const distance = height + margin * 2;
+        const speed = season === 'autumn' ? 60 : 43;
+        const summer = season === 'summer';
+        const age = elapsed - noise(seed + 7) * 2.2;
+        const travel = Math.max(0, age) * speed * (.76 + noise(seed + 4) * .48) / distance;
+        const offset = animated ? fraction(travel) : noise(seed + 7);
+        const y = summer
+          ? height * (.64 + noise(seed + 7) * .27 + (animated ? wave(elapsed * .07 + seed) * .045 : 0))
+          : offset * distance - margin;
+        const rareApple = animated && season === 'autumn' && index === 0 && lane === lanes.at(-1) && Math.floor(travel) % 4 === 1;
+        const size = Math.min(span * .24, rareApple ? 6 : 1.7 + noise(seed + 9) * (season === 'autumn' ? 4.6 : 2.1));
+        const glimmer = summer && animated ? .62 + wave(seed + elapsed * .21) * .24 : .82;
+        const edge = summer ? 1 : ease((y + margin) / margin) * ease((height + margin - y) / margin);
+        const clearance = controls.reduce((alpha, rect) => {
+          const dx = Math.max(rect.left - x, 0, x - rect.right);
+          const dy = Math.max(rect.top - y, 0, y - rect.bottom);
+          return Math.min(alpha, ease((Math.hypot(dx, dy) - size * 2) / 12));
+        }, 1);
+        drawParticle(context, rareApple ? 'apple' : species[season], x, y, size, seed + (animated ? elapsed * .3 : 0), glimmer * edge * clearance, dark);
       }
 
       context.restore();
@@ -171,6 +129,7 @@ export function mountScene(canvas: HTMLCanvasElement, season: Season, animated: 
     const delta = previous ? now - previous : FRAME_INTERVAL;
     if (dirty || (animated && delta >= FRAME_INTERVAL - 2)) {
       elapsed += animated ? Math.min(delta, 70) / 1000 : 0;
+      if (animated) pointerX += (pointerTarget - pointerX) * (1 - Math.exp(-Math.min(delta, 70) / 120));
       previous = now;
       if (dirty) {
         measure(ctx);
@@ -194,8 +153,10 @@ export function mountScene(canvas: HTMLCanvasElement, season: Season, animated: 
   const pointer = (event: PointerEvent) => {
     if (event.pointerType !== 'mouse' || elapsed - pointerAt < .2 ||
         !lanes.some(({ left, width: span }) => event.clientX >= left && event.clientX <= left + span)) return;
+    if (elapsed - pointerAt >= 1.8) pointerX = event.clientX;
+    pointerFrom = response(elapsed - pointerAt, .32, 1.8, pointerFrom);
     pointerAt = elapsed;
-    pointerX = event.clientX;
+    pointerTarget = event.clientX;
   };
 
   const observer = new ResizeObserver(invalidate);
@@ -217,7 +178,9 @@ export function mountScene(canvas: HTMLCanvasElement, season: Season, animated: 
 
   return {
     stir() {
-      if (animated) stirredAt = elapsed;
+      if (!animated) return;
+      stirredFrom = response(elapsed - stirredAt, .46, 4.8, stirredFrom);
+      stirredAt = elapsed;
     },
     dispose() {
       if (frame) window.cancelAnimationFrame(frame);

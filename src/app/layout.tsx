@@ -23,7 +23,7 @@ const lora = Lora({
   display: "swap",
 });
 
-const brush = Caveat_Brush({ weight: '400', subsets: ['latin'], variable: '--font-caveat-brush', display: 'swap', preload: false });
+const brush = Caveat_Brush({ weight: '400', subsets: ['latin'], variable: '--font-caveat-brush', display: 'swap' });
 const handwriting = Kalam({ weight: ['400', '700'], subsets: ['latin'], variable: '--font-kalam', display: 'swap', preload: false });
 const writingMono = Recursive({ weight: 'variable', axes: ['MONO', 'CASL'], subsets: ['latin'],
   variable: '--font-recursive', display: 'swap', preload: false });
