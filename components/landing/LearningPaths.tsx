@@ -102,8 +102,8 @@ export default function LearningPaths({ hidden }: { hidden: boolean }) {
               <li key={href}>
                 <Link href={href} underline="none" color="inherit" sx={{
                   display: 'grid', gridTemplateColumns: 'auto minmax(0, 1fr) auto', alignItems: 'center', gap: 1,
-                  minHeight: 38, px: 1, py: 0.75, borderRadius: 1.5, fontSize: '0.9rem', overflowWrap: 'anywhere',
-                  ...(index === 0 ? { bgcolor: 'var(--accent-strong)', color: 'var(--paper)', fontWeight: 700, minHeight: 44 } : { fontWeight: 550 }),
+                  minHeight: index === 0 ? 44 : 38, px: 1, py: 0.75, borderRadius: 1.5, fontSize: '0.9rem', overflowWrap: 'anywhere',
+                  ...(index === 0 ? { bgcolor: 'var(--accent-strong)', color: 'var(--paper)', fontWeight: 700 } : { fontWeight: 550 }),
                   '&:hover': index === 0 ? { textDecoration: 'underline' } : { bgcolor: 'var(--paper-sunken)', textDecoration: 'underline' },
                   '&:focus-visible': focusRing,
                 }}>
