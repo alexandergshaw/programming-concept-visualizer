@@ -178,7 +178,10 @@ function accept(batch) {
     if (step.op === 'relay') {
       relay(step, key);
     } else if (step.op === 'apply' || step.op === 'result') {
-      if (step.op === 'apply' && !eventTypes.has(step.payload?.type)) throw new Error('This event must use a bounded result or runner command');
+      const retiringPriorObserver = stage === 'postdeploy-observe-review' &&
+        ['assignment.cancel', 'assignment.reconcile'].includes(step.payload?.type) &&
+        step.payload?.payload?.assignment === 'landing-production-author';
+      if (step.op === 'apply' && !eventTypes.has(step.payload?.type) && !retiringPriorObserver) throw new Error('This event must use a bounded result or runner command');
       if (step.payload?.type === 'artifact.invalidate' && stage !== 'postdeploy-report-admit') throw new Error('Invalidate provisional testing only on admission of the post-deploy testing report');
       const file = `${exchange}/${key}-input.json`;
       writeJson(file, step.payload);

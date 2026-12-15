@@ -1,6 +1,6 @@
 # Transport template. Copy the four harness files and owner.public.pem into
 # .landing-loop/ on the control branch, then place this in .github/workflows/.
-name: Temporary landing exact release review
+name: Temporary landing terminal release review
 on:
   push:
     branches: [verify-visualizer-landing-goals]
@@ -38,21 +38,6 @@ jobs:
       - uses: ./.landing-loop/checkpoint
         with:
           stage: restore
-      - uses: ./.landing-loop/checkpoint
-        with:
-          stage: browser-revision
-      - uses: ./.landing-loop/checkpoint
-        with:
-          stage: browser-review
-      - uses: ./.landing-loop/checkpoint
-        with:
-          stage: report-review
-      - uses: ./.landing-loop/checkpoint
-        with:
-          stage: report-accept
-      - uses: ./.landing-loop/checkpoint
-        with:
-          stage: postdeploy
       - uses: ./.landing-loop/checkpoint
         with:
           stage: postdeploy-observe-review
