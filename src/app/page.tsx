@@ -29,6 +29,7 @@ import {
 } from '@/components/landing/topics';
 import type { TopicCategory, TopicNode } from '@/components/landing/topics';
 import { searchConcepts } from '@/components/landing/conceptIndex';
+import LearningPaths from '@/components/landing/LearningPaths';
 
 // Each topic's icon, keyed by the topic id from the shared data module.
 const iconById: Record<string, IconDefinition> = {
@@ -284,6 +285,8 @@ export default function LandingPage() {
             />
           ))}
         </Box>
+
+        {!q && filter === 'all' && <LearningPaths />}
 
         {/* Results */}
         {q ? (

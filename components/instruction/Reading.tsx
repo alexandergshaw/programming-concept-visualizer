@@ -5,7 +5,7 @@ import s from './Reading.module.css';
 export type Note = { principle: string; worked: string; cue: string };
 export type LessonNotes = Record<string, Note>;
 
-function Inline({ text }: { text: string }) {
+export function Inline({ text }: { text: string }) {
   return <>{text.split('`').map((chunk, i) => (i % 2 ? <code key={i}>{chunk}</code> : chunk))}</>;
 }
 

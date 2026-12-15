@@ -1,11 +1,12 @@
 'use client';
 
 import Reading, { PracticeGuide } from '@/components/instruction/Reading';
+import { LessonComparison, TopicPractice } from '@/components/instruction/LessonPractice';
 import notes from '@/components/instruction/java';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 import { Button, Stack, useTheme } from '@mui/material';
-import PageWrapper from '../../common/PageWrapper';
+import PageWrapper, { CompactLesson } from '../../common/PageWrapper';
 import Section from '../../common/Section';
 import { javaNavItems } from '../navItems';
 import TraceBoard from './TraceBoard';
@@ -63,6 +64,8 @@ function Example({ lesson }: { lesson: typeof examples[number] }) {
       <a href={lesson.guide} target="_blank" rel="noopener noreferrer" style={{textDecoration:'underline'}}>Read the reference for {lesson.title}</a>
       {next&&<p><a style={{textDecoration:'underline'}} href={'/languages/java?concept='+next.id}>Continue to {next.title} →</a></p>}
     </Section>
+    <LessonComparison topic="java" concept={lesson.id} />
+    <TopicPractice route="/languages/java" concept={lesson.id} />
   </article>;
 }
 
@@ -70,9 +73,10 @@ export default function JavaPage() {
   const router=useRouter();
   const params=useSearchParams();
   const lesson=examples.find(x=>x.id===params.get('concept')) ?? examples[0];
-  if (params.get('embed')==='1') return <Example key={lesson.id} lesson={lesson}/>;
+  const content = <Example key={lesson.id} lesson={lesson} />;
+  if (params.get('embed') === '1') return <CompactLesson concept={lesson.id}>{content}</CompactLesson>;
   return <PageWrapper pageTitle="Java" navItems={javaNavItems} defaultOpen={[]} activeValue={lesson.id}
-    handleSelect={v=>router.push('/languages/java?concept='+encodeURIComponent(v))}>
-    <Example key={lesson.id} lesson={lesson}/>
+    practice={{ lesson: false, route: false }} handleSelect={v=>router.push('/languages/java?concept='+encodeURIComponent(v))}>
+    {content}
   </PageWrapper>;
 }

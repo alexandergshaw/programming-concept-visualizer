@@ -4,6 +4,7 @@ import notes from '@/components/instruction/javascript';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import PageWrapper from '../../common/PageWrapper';
+import { LessonComparison } from '../../instruction/LessonPractice';
 import ArrayConcept from './ArrayConcept';
 import MapConcept from './MapConcept';
 import ObjectConcept from './ObjectConcept';
@@ -136,12 +137,15 @@ export default function JavaScriptPage() {
     )
   }
 
+  const isLegacy = selectedConcept === 'objects' || selectedConcept === 'user input' || selectedConcept === 'jquery-form-handling';
   return (
-    <PageWrapper notes={notes} pageTitle={'JavaScript'} navItems={navItems} defaultOpen={[]} handleSelect={handleSelect} activeValue={selectedConcept || undefined}>
+    <PageWrapper notes={notes} pageTitle={'JavaScript'} navItems={navItems} defaultOpen={[]}
+      handleSelect={handleSelect} activeValue={selectedConcept || undefined} practice={isLegacy ? { lesson: false } : undefined}>
       {selectedConcept ? (
         <>
           {renderContent(selectedConcept)}
           {codeSnippet && renderCodePreview()}
+          {isLegacy && <LessonComparison topic="javascript" concept={selectedConcept} />}
         </>
       ) : (
         <div className="empty-page-prompt">

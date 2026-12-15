@@ -3,10 +3,11 @@
 import { useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Button, Stack } from '@mui/material';
-import PageWrapper from '../common/PageWrapper';
+import PageWrapper, { CompactLesson } from '../common/PageWrapper';
 import Section from '../common/Section';
 import LessonVisual from '../visuals/LessonVisual';
 import Reading, { LinkedReading, PracticeGuide } from '../instruction/Reading';
+import { LessonComparison, TopicPractice } from '../instruction/LessonPractice';
 import php from '../instruction/php';
 import typescript from '../instruction/typescript';
 import { phpNavItems, typescriptNavItems } from './navItems';
@@ -180,15 +181,18 @@ export default function LanguageStarter({ language }: { language: 'PHP' | 'TypeS
           {next && <a href={'?concept=' + next.value}>Next · {next.label} →</a>}
         </nav>
       )}
+      <LessonComparison topic={topic} concept={current.value} />
+      <TopicPractice route={'/languages/' + topic} concept={current.value} />
     </article>
   );
-  if (embed) return content;
+  if (embed && current) return <CompactLesson concept={current.value}>{content}</CompactLesson>;
   return (
     <PageWrapper
       pageTitle={language}
       navItems={nav}
       defaultOpen={[]}
       activeValue={current?.value}
+      practice={current ? { lesson: false, route: false } : undefined}
       handleSelect={select}
     >
       {content}

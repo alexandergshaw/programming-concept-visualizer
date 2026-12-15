@@ -2,7 +2,7 @@ import React from 'react';
 import { render, screen, fireEvent, within } from '@testing-library/react';
 
 jest.mock('../../../components/common/CodeSnippet', () => {
-  const ReactLib = require('react');
+  const ReactLib = jest.requireActual<typeof import('react')>('react');
   return {
     __esModule: true,
     default: ({ lines = [] }: { lines?: { code: string }[] }) =>

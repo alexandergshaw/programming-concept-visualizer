@@ -120,11 +120,11 @@ it('shows the input tables and SQL before asking for a prediction', () => {
   expect(screen.getAllByRole('table')).toHaveLength(3);
 });
 it.each([
-  ['permissions', <LinuxPage />, 'figure'],
-  ['rates', <JavaPage />, 'figure'],
-  ['cascade', <HtmlPage />, 'section[aria-label="Interactive example"]'],
-  ['status', <Lab topic="apis" />, 'figure'],
-  ['summary', <Lab topic="data-science" />, 'form'],
+  ['permissions', <LinuxPage key="permissions" />, 'figure'],
+  ['rates', <JavaPage key="rates" />, 'figure'],
+  ['cascade', <HtmlPage key="cascade" />, 'section[aria-label="Interactive example"]'],
+  ['status', <Lab topic="apis" key="status" />, 'figure'],
+  ['summary', <Lab topic="data-science" key="summary" />, 'form'],
 ] as const)('teaches %s before the first embedded activity', (concept, page, activity) => {
   mockParams = new URLSearchParams({ concept, embed: '1' });
   const { container } = render(page);
