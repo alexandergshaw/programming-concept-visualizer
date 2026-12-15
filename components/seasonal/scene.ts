@@ -8,6 +8,7 @@ const species: Record<Season, ParticleKind> = {
 const CAP = 40;
 const FRAME_INTERVAL = 1000 / 30;
 const DRAWER_OR_DIALOG = '[aria-modal="true"], .MuiDrawer-modal, .js-sidebar-backdrop';
+const REPOSITION = `${DRAWER_OR_DIALOG}, [data-seasonal-hint]`;
 const wave = (value: number) => Math.sin(value * Math.PI * 2);
 const fraction = (value: number) => value - Math.floor(value);
 const noise = (index: number) => fraction(Math.sin(index * 127.1 + 311.7) * 43758.5453);
@@ -204,7 +205,7 @@ export function mountScene(canvas: HTMLCanvasElement, season: Season, animated: 
   const overlayObserver = new MutationObserver((records) => {
     if (records.some(({ target, addedNodes, removedNodes }) => target === document.body ||
       [...addedNodes, ...removedNodes].some((node) => node instanceof Element &&
-        (node.matches(DRAWER_OR_DIALOG) || node.querySelector(DRAWER_OR_DIALOG))))) invalidate();
+        (node.matches(REPOSITION) || node.querySelector(REPOSITION))))) invalidate();
   });
   overlayObserver.observe(document.body, { childList: true, subtree: true });
   window.addEventListener('scroll', invalidate, { passive: true, capture: true });
