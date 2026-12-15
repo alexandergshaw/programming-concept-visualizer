@@ -1,6 +1,6 @@
 # Transport template. Copy the four harness files and owner.public.pem into
 # .ci-agn/ on the control branch, then place this in .github/workflows/.
-name: Signed CI repair handoff
+name: Signed CI repair handoff continuation
 on:
   push:
     branches: [verify-visualizer-ci-node24]
@@ -38,13 +38,7 @@ jobs:
           retention-days: 1
       - uses: ./.ci-agn/checkpoint
         with:
-          stage: replay
-      - uses: ./.ci-agn/checkpoint
-        with:
-          stage: replay-review
-      - uses: ./.ci-agn/checkpoint
-        with:
-          stage: admit
+          stage: restore
       - uses: ./.ci-agn/checkpoint
         with:
           stage: observe
