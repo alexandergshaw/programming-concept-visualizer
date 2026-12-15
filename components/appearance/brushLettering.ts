@@ -1,3 +1,5 @@
+import { temporaryPortal } from './brushGeometry';
+
 type Run = { text: string; box: DOMRect; style: CSSStyleDeclaration };
 
 function fontFor(style: CSSStyleDeclaration, family = style.fontFamily) {
@@ -13,6 +15,7 @@ export function visibleHeadingFonts() {
   let visible = 0;
   for (const heading of document.querySelectorAll<HTMLElement>('h1, h2, h3')) {
     if (visible >= 8) break;
+    if (heading.closest(temporaryPortal)) continue;
     const rect = heading.getBoundingClientRect();
     if (rect.width <= 0 || rect.bottom <= 0 || rect.top >= innerHeight) continue;
     visible++;

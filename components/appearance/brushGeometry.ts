@@ -1,6 +1,8 @@
 type Corner = [number, number];
 type Corners = [Corner, Corner, Corner, Corner];
 
+export const temporaryPortal = '.MuiModal-root, .MuiPopover-root, [role="dialog"], [role="menu"]';
+
 export function readBrushCorners(style: CSSStyleDeclaration, width: number, height: number): Corners {
   const pixels = (value: string, size: number) => (Number.parseFloat(value) || 0) * (value.endsWith('%') ? size / 100 : 1);
   const read = (value: string): Corner => {

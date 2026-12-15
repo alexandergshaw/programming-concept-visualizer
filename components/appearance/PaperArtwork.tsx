@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
-import { readBrushCorners, roundedBrushPath } from './brushGeometry';
+import { readBrushCorners, roundedBrushPath, temporaryPortal } from './brushGeometry';
 import { brushLettering, visibleHeadingFonts } from './brushLettering';
 
 const SVG = 'http://www.w3.org/2000/svg';
@@ -49,7 +49,7 @@ function stageContours(host: HTMLDivElement) {
     let count = 0;
     for (const surface of document.querySelectorAll(selector)) {
       if (count >= limit) break;
-      if (painted.has(surface)) continue;
+      if (painted.has(surface) || surface.closest(temporaryPortal)) continue;
       const bounds = surface.getBoundingClientRect();
       if (!visible(bounds) || bounds.width < 24 || bounds.height < 14) continue;
       const tracksFocus = part === 'field' || surface.matches('[role="button"], .goal-face');
@@ -77,6 +77,7 @@ function stageContours(host: HTMLDivElement) {
   let headingCount = 0;
   for (const heading of document.querySelectorAll<HTMLElement>('h1, h2, h3')) {
     if (headingCount >= 8) break;
+    if (heading.closest(temporaryPortal)) continue;
     const bounds = heading.getBoundingClientRect();
     if (!visible(bounds) || bounds.height < 12) continue;
     const lettering = brushLettering(heading, bounds);
@@ -137,7 +138,7 @@ function stageLines() {
     if (bounds.bottom < 0 || bounds.top > innerHeight || bounds.right < 0 || bounds.left > innerWidth) continue;
     const style = getComputedStyle(mark);
     if (style.stroke === 'none' && style.fill === 'none') continue;
-    if (mark.closest('defs, clipPath, mask, marker, symbol') || style.visibility !== 'visible') continue;
+    if (mark.closest(`defs, clipPath, mask, marker, symbol, ${temporaryPortal}`) || style.visibility !== 'visible') continue;
     const length = mark.getTotalLength();
     if (length > 0 && Number.isFinite(length)) {
       const ink = mark.cloneNode(false) as SVGGeometryElement;
