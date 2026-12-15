@@ -37,7 +37,7 @@ export PLAYWRIGHT_PACKAGE="$root/playwright/node_modules/playwright/package.json
 google-chrome --version > "$evidence/chrome-version.txt"
 if [[ $mode == production ]]; then
   export PAPER_MODE=production
-  export ART_CASES=ink-1440,ink-320,ink-reduced,season-winter-reduced,season-interaction
+  export ART_CASES=ink-1440,ink-320,ink-reduced,season-winter-reduced,season-winter-cold,season-winter-exit,season-interaction
   cp "$driver/vercel-provenance.json" "$evidence/vercel-provenance.json"
   sha256sum "$driver/observe.mjs" > "$evidence/fixture.sha256"
   node "$driver/observe.mjs" https://programming-concept-visualizer.vercel.app "$evidence" "$candidate" "$tree" > "$evidence/browser.log" 2>&1

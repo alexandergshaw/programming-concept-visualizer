@@ -337,7 +337,8 @@ async function seasonal(row, season, motion = 'animated', reduced = 'no-preferen
       const ctx = canvas.getContext('2d');
       if (!ctx || canvas.width < 100 || canvas.height < 100) return false;
       const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
-      for (let i = 3; i < data.length; i += 68) if (data[i] > 20) return true;
+      let painted = 0;
+      for (let i = 3; i < data.length; i += 4) if (data[i] > 20 && ++painted >= 24) return true;
       return false;
     }, painted, { timeout });
     const sample = () => canvas.evaluate(node => {
@@ -355,22 +356,45 @@ async function seasonal(row, season, motion = 'animated', reduced = 'no-preferen
         signature = Math.imul(signature ^ i ^ (data[i] << 16 | data[i + 1] << 8 | data[i + 2]) ^ data[i + 3], 16777619);
         ink++;
       }
+      const guard = document.querySelector('[data-seasonal-content]').getBoundingClientRect();
+      const rects = [...document.querySelectorAll('[data-paper-surface],[data-seasonal-shelf],[data-seasonal-nook]')]
+        .map(el => el.getBoundingClientRect()).filter(rect => rect.width >= 40 && rect.bottom >= 8 && rect.top < innerHeight - 8 &&
+          rect.left + rect.width / 2 > guard.left + 30 && rect.right - rect.width / 2 < guard.right - 30).slice(0, 12);
+      const alpha = (x,y) => data[(Math.floor(y * height / innerHeight) * width + Math.floor(x * width / innerWidth)) * 4 + 3];
+      const clearedBands = rects.map(rect => {
+        let hits = 0, sampled = 0;
+        const x = Math.floor(rect.x + rect.width / 2);
+        for (let y = Math.max(0,Math.floor(rect.top) - 15); y <= Math.min(innerHeight - 1,Math.ceil(rect.top) + 3); y++) {
+          for (let px = x - 13; px <= x + 13; px++) { sampled++; if (alpha(px,y) >= 12) hits++; }
+        }
+        return { center: x, top: rect.top, hits, sampled };
+      });
+      let bottomCenter = 0;
+      for (let x = Math.floor(innerWidth * .3); x < innerWidth * .7; x += 2) {
+        for (let y = innerHeight - 65; y < innerHeight; y++) if (alpha(x,y) >= 12) bottomCenter++;
+      }
       return { season: node.dataset.season, motion: node.dataset.motion, aria: node.getAttribute('aria-hidden'),
         pointer: getComputedStyle(node).pointerEvents, width, height, ink, signatures: [...colors].sort((a,b) => b[1] - a[1]).slice(0, 20),
         colorBins: colors.size, coverage: regions.size, alphaLevels: mixedAlpha.size, signature: signature >>> 0,
-        date: new Date().toISOString() };
+        date: new Date().toISOString(), clearedBands, bottomCenter };
     });
     row.initial = await sample();
+    await page.waitForTimeout(1200);
+    row.populated = await sample();
     row.image = await png(`${row.id}.png`, await page.screenshot());
-    await page.waitForTimeout(220);
+    await page.waitForTimeout(320);
     row.later = await sample();
-    assert.ok(row.initial.ink >= 1000 && row.initial.colorBins >= 8 && row.initial.alphaLevels >= 6 && row.initial.coverage >= 4,
-      'Season scene lacked meaningful nontransparent mixed-color brush texture over the viewport');
+    assert.ok(row.populated.ink >= 30 && row.populated.alphaLevels >= 5 && row.populated.coverage >= 2,
+      'Season scene did not produce visible textured airborne sprite silhouettes');
+    for (const moment of [row.initial,row.populated,row.later]) {
+      assert.ok(moment.clearedBands.length && moment.clearedBands.every(card => card.sampled > 25 && card.hits === 0) && moment.bottomCenter === 0,
+        'Stationary Seasonal pixels appeared on a measured learner card edge or central page bottom');
+    }
     assert.equal(row.initial.pointer, 'none');
     assert.equal(row.initial.aria, 'true');
     assert.equal(row.initial.date.slice(0, 10), seasonalDates[season]);
-    if (expected === 'animated') assert.notEqual(row.initial.signature, row.later.signature, 'Season was marked animated without changing canvas pixels');
-    else assert.equal(row.initial.signature, row.later.signature, 'Still or reduced-motion season continued painting changing pixels');
+    if (expected === 'animated') assert.notEqual(row.populated.signature, row.later.signature, 'Season was marked animated without changing canvas pixels');
+    else assert.equal(row.populated.signature, row.later.signature, 'Still or reduced-motion season continued painting changing pixels');
     await settings.click();
     const menu = page.getByRole('menu');
     await menu.waitFor({ timeout });
@@ -427,25 +451,65 @@ async function seasonalInteraction(row) {
       await page.getByRole('menuitem', { name: 'Seasonal view', exact: true }).click();
       await dialog.waitFor({ timeout });
     };
-    await openSeasonal();
-    const stir = dialog.getByRole('button', { name: 'Stir the flurries', exact: true });
-    await stir.waitFor({ timeout });
     await page.evaluate(() => {
       window.__artStirs = [];
       window.addEventListener('pcv:seasonal:stir', () => window.__artStirs.push(performance.now()));
       window.__artSceneRaster = () => {
         const layer = document.querySelector('canvas[data-season]');
-        return layer?.getContext('2d').getImageData(0, 0, layer.width, layer.height).data;
+        const crop = { x: Math.floor(layer.width * .86), y: Math.floor(layer.height * .055),
+          w: Math.floor(layer.width * .135), h: Math.floor(layer.height * .22) };
+        return { crop, data: layer.getContext('2d').getImageData(crop.x, crop.y, crop.w, crop.h).data };
       };
-      window.__artBeforeStir = window.__artSceneRaster();
     });
+    await page.waitForFunction(() => {
+      const { data } = window.__artSceneRaster();
+      let count = 0;
+      for (let i = 3; i < data.length; i += 4) if (data[i] >= 20 && ++count >= 35) return true;
+      return false;
+    }, undefined, { timeout });
+    await page.evaluate(() => { window.__artBeforeStir = window.__artSceneRaster(); });
     row.before = await png(`${row.id}-before-stir.png`, await page.screenshot());
+    await openSeasonal();
+    const stir = dialog.getByRole('button', { name: 'Stir the flurries', exact: true });
+    await stir.waitFor({ timeout });
     await stir.click();
     await dialog.waitFor({ state: 'hidden', timeout });
     await page.waitForFunction(() => window.__artStirs.length === 1);
+    row.continuity = await page.evaluate(async () => {
+      const first = performance.now();
+      const { crop } = window.__artSceneRaster();
+      const frames = [];
+      let previous;
+      for (let i = 0; i < 10; i++) {
+        const { data } = window.__artSceneRaster();
+        let populated = 0, delta = 0, nearby = 0;
+        for (let index = 3; index < data.length; index += 4) {
+          if (data[index] >= 20) {
+            populated++;
+            if (previous) {
+              const pixel = (index - 3) / 4, x = pixel % crop.w, y = Math.floor(pixel / crop.w);
+              let close = false;
+              for (let dy = -7; dy <= 7 && !close; dy++) for (let dx = -9; dx <= 9; dx++) {
+                if (x + dx >= 0 && x + dx < crop.w && y + dy >= 0 && y + dy < crop.h &&
+                  previous[((y + dy) * crop.w + x + dx) * 4 + 3] >= 20) { close = true; break; }
+              }
+              if (close) nearby++;
+            }
+          }
+          if (previous && Math.abs(data[index] - previous[index]) >= 16) delta++;
+        }
+        frames.push({ ms: performance.now() - first, sinceStirMs: performance.now() - window.__artStirs.at(-1), populated, nearby, delta });
+        previous = data;
+        if (i < 9) await new Promise(resolve => setTimeout(resolve, 64));
+      }
+      return { crop, frames };
+    });
+    const pairs = row.continuity.frames.slice(1).filter((frame,i) => frame.ms - row.continuity.frames[i].ms <= 150 && frame.delta > 0);
+    assert.ok(pairs.length >= 3 && pairs.every(frame => frame.populated >= 15 && frame.nearby / frame.populated >= .58),
+      'Native Stir did not give a continuously painted response across multiple sub-150ms frames');
     await page.waitForTimeout(230);
     row.stir = await page.evaluate(() => {
-      const before = window.__artBeforeStir, now = window.__artSceneRaster();
+      const before = window.__artBeforeStir.data, now = window.__artSceneRaster().data;
       let changed = 0, fresh = 0;
       for (let i = 3; i < Math.min(before.length, now.length); i += 4) {
         if (Math.abs(before[i] - now[i]) >= 16) changed++;
@@ -454,7 +518,7 @@ async function seasonalInteraction(row) {
       return { changed, fresh, events: window.__artStirs, trusted: window.__artInput.at(-1)?.trusted };
     });
     row.after = await png(`${row.id}-after-stir.png`, await page.screenshot());
-    assert.ok(row.stir.trusted && row.stir.events.length === 1 && row.stir.changed >= 150 && row.stir.fresh >= 30,
+    assert.ok(row.stir.trusted && row.stir.events.length === 1 && row.stir.changed >= 30 && row.stir.fresh >= 15,
       'Trusted native Stir action did not coincide with newly painted winter Canvas pixels');
     await openSeasonal();
     await dialog.getByRole('radio', { name: 'Off', exact: true }).click();
@@ -474,6 +538,147 @@ async function seasonalInteraction(row) {
     assert.equal(row.compact.preference, 'animated');
     assert.equal(row.compact.canvas, 0);
     row.compactImage = await png(`${row.id}-compact.png`, await page.screenshot());
+  } finally { await ctx.close(); }
+}
+
+async function coldWinter(row) {
+  const ctx = await context(origin, 1440, 'no-preference', 'animated');
+  try {
+    await ctx.addInitScript(() => {
+      window.__artColdWinter = { frames: [] };
+      let initial;
+      let last = 0;
+      function sample(now) {
+        const canvas = document.querySelector('canvas[data-season=winter][data-motion=animated]');
+        if (!canvas || canvas.width !== 1440 || canvas.height !== 960 || now - last < 76) { requestAnimationFrame(sample); return; }
+        last = now;
+        initial ??= now;
+        const age = now - initial;
+        // Start outside the learning column, away from floating top-right Settings,
+        // and exclude the ground reserve where stationery art is intentional.
+        const x = Math.floor(canvas.width * .91), width = Math.floor(canvas.width * .05);
+        const height = Math.floor(canvas.height * .78);
+        const ctx = canvas.getContext('2d');
+        if (!ctx) { requestAnimationFrame(sample); return; }
+        const rgba = ctx.getImageData(x, 0, width, height).data;
+        const mask = new Uint8Array(width * height);
+        const bands = Array(6).fill(0);
+        const box = canvas.getBoundingClientRect();
+        for (let i = 0; i < mask.length; i++) if (rgba[4 * i + 3] >= 23) {
+          mask[i] = 1;
+          const yCSS = Math.floor(i / width) * box.height / canvas.height;
+          bands[Math.min(bands.length - 1, Math.floor(yCSS / 42))]++;
+        }
+        const components = [];
+        for (let i = 0; i < mask.length; i++) {
+          if (!mask[i]) continue;
+          mask[i] = 0;
+          const queue = [i];
+          let left = width, right = 0, top = height, bottom = 0, xx = 0, yy = 0;
+          for (let j = 0; j < queue.length; j++) {
+            const node = queue[j], cx = node % width, cy = Math.floor(node / width);
+            left = Math.min(left,cx); right = Math.max(right,cx); top = Math.min(top,cy); bottom = Math.max(bottom,cy);
+            xx += cx; yy += cy;
+            for (const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+              const nx = cx + dx, ny = cy + dy, at = ny * width + nx;
+              if (nx >= 0 && nx < width && ny >= 0 && ny < height && mask[at]) { mask[at] = 0; queue.push(at); }
+            }
+          }
+          if (queue.length >= 5) components.push({ left: left + x, top, width: right - left + 1, height: bottom - top + 1,
+            pixels: queue.length, x: x + xx / queue.length, y: yy / queue.length });
+        }
+        window.__artColdWinter.frames.push({ age, canvas: [canvas.width, canvas.height], crop: [x,0,width,height], bands, components });
+        if (age < 2775) requestAnimationFrame(sample); else window.__artColdWinter.complete = true;
+      }
+      requestAnimationFrame(sample);
+    });
+    const page = await ctx.newPage();
+    await page.clock.setFixedTime(new Date(`${seasonalDates.winter}T12:00:00Z`));
+    const response = await page.goto(origin, { waitUntil: 'domcontentloaded', timeout: 25000 });
+    assert.equal(response.status(), 200);
+    await page.waitForFunction(() => window.__artColdWinter?.frames.length >= 1, undefined, { timeout });
+    row.initial = await png(`${row.id}-first.png`, await page.screenshot());
+    await page.waitForFunction(() => window.__artColdWinter?.frames.some(frame => frame.age >= 900), undefined, { timeout });
+    row.entering = await png(`${row.id}-entering.png`, await page.screenshot());
+    await page.waitForFunction(() => window.__artColdWinter?.complete, undefined, { timeout });
+    row.final = await png(`${row.id}-descending.png`, await page.screenshot());
+    row.series = await page.evaluate(() => window.__artColdWinter.frames);
+    const initial = row.series[0];
+    assert.deepEqual(initial.canvas, [1440, 960], 'Cold start must use the same measured viewport and canvas pixels throughout');
+    assert.ok(row.series.every(frame => frame.canvas[0] === 1440 && frame.canvas[1] === 960 && frame.bands[5] === 0));
+    const firstInk = row.series.find(frame => frame.components.length);
+    assert.ok(firstInk && firstInk.age <= 1800 && firstInk.components.every(item => item.top + item.height <= 42),
+      'The first real falling ink materialized away from the top or never entered');
+    const descending = row.series.find(frame => frame.age > 1500 && frame.components.some(component => component.top >= 42));
+    assert.ok(descending, 'No real falling stencil progressed from the upper band into the next band');
+    const compact = row.series.filter(frame => frame.age > firstInk.age && frame.age <= 2750).flatMap(frame => frame.components);
+    assert.ok(compact.length >= 8 && compact.every(item => item.width <= 18 && item.height <= 18),
+      'Cold falling ink left elongated connected trails in a clear lane');
+    const motions = row.series.slice(1).flatMap((frame, i) => {
+      const previous = row.series[i];
+      if (frame.age - previous.age > 160) return [];
+      return frame.components.flatMap(active => previous.components.filter(past => Math.abs(active.x - past.x) <= 7 && active.y - past.y > .4 &&
+        active.y - past.y <= 11 && active.y - past.y >= 3 && (active.top - past.top >= 2)).map(past => ({ active, past })));
+    });
+    row.proof = { firstInkAge: firstInk.age, descendingAge: descending.age, maximumWidth: Math.max(...compact.map(item => item.width)),
+      maximumHeight: Math.max(...compact.map(item => item.height)), motionMatches: motions.length };
+    assert.ok(motions.length >= 3, 'No continuous real downward particle movement across short neighboring frames');
+  } finally { await ctx.close(); }
+}
+
+async function winterExits(row) {
+  const ctx = await context(origin, 1440, 'no-preference', 'animated');
+  try {
+    const page = await ctx.newPage();
+    // Shorten only this separate viewport so a genuine fall reaches its end in
+    // runner time. Date is pinned while browser animation time remains native.
+    await page.setViewportSize({ width: 1440, height: 360 });
+    await page.clock.setFixedTime(new Date(`${seasonalDates.winter}T12:00:00Z`));
+    const response = await page.goto(origin, { waitUntil: 'domcontentloaded', timeout: 25000 });
+    assert.equal(response.status(), 200);
+    const canvas = page.locator('canvas[data-season=winter][data-motion=animated]');
+    const node = await canvas.elementHandle({ timeout });
+    await page.waitForFunction(canvas => canvas.width === 1440 && canvas.height === 360, node, { timeout });
+    await page.evaluate(() => {
+      window.__artBottomPixels = () => {
+        const canvas = document.querySelector('canvas[data-season=winter]');
+        const ctx = canvas.getContext('2d');
+        const crop = { x: 1235, y: 332, w: 190, h: 28 };
+        const rgba = ctx.getImageData(crop.x,crop.y,crop.w,crop.h).data;
+        const center = ctx.getImageData(390, 332, 660, 28).data;
+        const points = new Set();
+        for (let i = 3; i < rgba.length; i += 4) if (rgba[i] >= 20) points.add((i - 3) / 4);
+        let centerInk = 0;
+        for (let i = 3; i < center.length; i += 4) if (center[i] >= 12) centerInk++;
+        return { crop, points, centerInk, ms: performance.now() };
+      };
+      const early = window.__artBottomPixels();
+      window.__artBottomStart = { ...early, points: early.points.size };
+    });
+    row.early = await page.evaluate(() => window.__artBottomStart);
+    assert.equal(row.early.points, 0, 'The lower gutter already had bottom paint at cold start');
+    assert.equal(row.early.centerInk, 0);
+    await page.waitForFunction(() => window.__artBottomPixels().points.size >= 10, undefined, { timeout: 16000 });
+    await page.evaluate(() => { window.__artBottomEntering = window.__artBottomPixels(); });
+    row.entering = await png(`${row.id}-entering.png`, await page.screenshot());
+    row.trace = await page.evaluate(async () => {
+      const first = window.__artBottomEntering;
+      let persistent = new Set(first.points);
+      const frames = [];
+      for (let i = 0; i < 7; i++) {
+        await new Promise(resolve => setTimeout(resolve, 155));
+        const frame = window.__artBottomPixels();
+        persistent = new Set([...persistent].filter(point => frame.points.has(point)));
+        frames.push({ ms: frame.ms, pixels: frame.points.size, centerInk: frame.centerInk,
+          originallyOccupied: [...first.points].filter(point => frame.points.has(point)).length, persistent: persistent.size });
+      }
+      return { entering: { crop: first.crop, pixels: first.points.size, ms: first.ms }, frames };
+    });
+    row.after = await png(`${row.id}-later.png`, await page.screenshot());
+    assert.ok(row.trace.entering.pixels >= 5 && row.trace.frames.every(frame => frame.centerInk === 0));
+    const final = row.trace.frames.at(-1);
+    assert.ok(final.persistent === 0 && final.originallyOccupied <= row.trace.entering.pixels * .15,
+      'Pixels remained fixed on the bottom gutter after the airborne particles should have cleared');
   } finally { await ctx.close(); }
 }
 
@@ -561,11 +766,18 @@ try {
   await run('season-winter-still', row => seasonal(row, 'winter', 'still'));
   await run('season-winter-reduced', row => seasonal(row, 'winter', 'animated', 'reduce'));
   await run('season-interaction', seasonalInteraction);
-  const animated = report.cases.filter(row => /^season-(winter|spring|summer|autumn)$/.test(row.id) && row.initial);
+  await run('season-winter-cold', coldWinter);
+  await run('season-winter-exit', winterExits);
+  const animated = report.cases.filter(row => /^season-(winter|spring|summer|autumn)$/.test(row.id) && row.populated);
   if (animated.length === 4) await run('seasons-distinct', async row => {
-    row.palette = animated.map(({ id, initial }) => ({ id, colors: initial.signatures }));
-    assert.equal(new Set(row.palette.map(entry => entry.colors.map(color => color[0]).slice(0, 6).join('|'))).size, 4,
-      'The four seasonal scenes did not establish distinct leading painted palettes');
+    row.palette = animated.map(({ id, populated }) => ({ id, colors: populated.signatures }));
+    const core = Object.fromEntries(row.palette.map(entry => [entry.id, entry.colors[0][0].split(',').map(Number)]));
+    const [wr,wg,wb] = core['season-winter'];
+    const [sr,sg,sb] = core['season-spring'];
+    const [mr,mg,mb] = core['season-summer'];
+    const [ar,ag,ab] = core['season-autumn'];
+    assert.ok(wb > wr && wb >= wg && sr > sg && sb >= sg && mr >= mg && mg > mb && ar > ag && ag >= ab,
+      'Actual airborne sprites did not establish the winter blue, spring pink, summer gold and autumn warm palettes');
   });
   for (const id of requested) assert.ok(report.cases.some(row => row.id === id), `Unknown or unavailable ART_CASES entry ${id}`);
 } finally {
