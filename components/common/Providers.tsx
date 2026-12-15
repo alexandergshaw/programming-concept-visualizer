@@ -142,7 +142,9 @@ export default function Providers({
   return (
     <ThemeProvider theme={theme}>
       <CssBaseline />
-      {themePreference === 'calligraphy' && <Suspense fallback={null}><PaperArtwork /></Suspense>}
+      {(themePreference === 'calligraphy' || themePreference === 'parchment') && (
+        <Suspense fallback={null}><PaperArtwork calligraphy={themePreference === 'calligraphy'} /></Suspense>
+      )}
       <SeasonalView dark={theme.palette.mode === 'dark'}>{children}</SeasonalView>
     </ThemeProvider>
   );

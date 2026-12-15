@@ -38,8 +38,8 @@ const THEME_SELECTORS: Record<string, string> = {
   academic: '[data-theme="academic"]',
   dark: '[data-theme="dark"]',
   terminal: '[data-theme="terminal"]',
-  calligraphy: "[data-theme='calligraphy']",
-  parchment: "[data-theme='parchment']",
+  calligraphy: "html[data-theme='calligraphy']",
+  parchment: "html[data-theme='parchment']",
 };
 const OVERRIDE_THEMES = Object.keys(THEME_SELECTORS).filter((theme) => theme !== 'root');
 

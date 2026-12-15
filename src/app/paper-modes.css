@@ -1,11 +1,11 @@
-[data-theme='calligraphy'], [data-theme='parchment'] {
+html[data-theme='calligraphy'], html[data-theme='parchment'] {
   --sheet-grain: url('/paper-grain.svg');
   --ink-writing: var(--font-kalam), 'Segoe Print', cursive;
   --ink-display: var(--font-caveat-brush), var(--ink-writing);
   --ink-code: var(--font-recursive), var(--font-geist-mono), monospace;
 }
 
-[data-theme='calligraphy'] {
+html[data-theme='calligraphy'] {
   --paper: #f3e8cf;
   --paper-raised: #faf1de;
   --paper-sunken: #e9d9b7;
@@ -30,7 +30,7 @@
   --scrollbar-thumb: #ad9678;
 }
 
-[data-theme='parchment'] {
+html[data-theme='parchment'] {
   --paper: #eeebe1;
   --paper-raised: #f7f3e8;
   --paper-sunken: #e6e7db;
@@ -55,17 +55,12 @@
   --scrollbar-thumb: #a0a697;
 }
 
-:is([data-theme='calligraphy'], [data-theme='parchment']) body::after {
-  content: '';
-  position: fixed;
-  z-index: 1299;
-  inset: 0;
-  background-image: var(--sheet-grain);
-  pointer-events: none;
-}
-
-:is([data-theme='calligraphy'], [data-theme='parchment']) :is(.MuiPaper-root, .MuiPopover-paper, .MuiDialog-paper) {
-  background-image: var(--sheet-grain);
+:is(html[data-theme='calligraphy'], html[data-theme='parchment']) :where(
+  body, .MuiPaper-root, .MuiPopover-paper, .MuiDialog-paper, .MuiCard-root,
+  [data-seasonal-shelf], [data-instruction], [data-visual-scene], pre, textarea,
+  [data-ink-code], .js-content, div:has(> .MuiContainer-root[data-seasonal-content])
+) {
+  background-image: var(--sheet-grain) !important;
 }
 
 :is([data-theme='calligraphy'], [data-theme='parchment']) .MuiOutlinedInput-root:not(.Mui-error) .MuiOutlinedInput-notchedOutline {
@@ -81,7 +76,12 @@
   color: var(--ink);
 }
 
-[data-theme='calligraphy'] body :where(*:not(svg *)) {
+:is(html[data-theme='calligraphy'], html[data-theme='parchment']) [data-ink-code] [style*='rgb(136, 136, 136)'] { color: var(--ink-soft) !important; }
+:is(html[data-theme='calligraphy'], html[data-theme='parchment']) [data-ink-code] [style*='rgb(76, 175, 80)'] { color: var(--success) !important; }
+:is(html[data-theme='calligraphy'], html[data-theme='parchment']) [data-ink-code] [style*='rgb(33, 150, 243)'] { color: var(--info) !important; }
+
+[data-theme='calligraphy'] body,
+[data-theme='calligraphy'] body :where(button, input, select) {
   font-family: var(--ink-writing) !important;
 }
 
@@ -91,8 +91,8 @@
   letter-spacing: .012em;
 }
 
-[data-theme='calligraphy'] body :is(pre, code, kbd, samp, textarea, [style*='monospace'], [data-code], [class*='codePane']),
-[data-theme='calligraphy'] body :is(pre, code, kbd, samp, [data-code], [class*='codePane']) :where(*) {
+[data-theme='calligraphy'] body :is(pre, code, kbd, samp, textarea, [data-ink-code], [data-code], [class*='codePane']),
+[data-theme='calligraphy'] body :is(pre, code, kbd, samp, [data-ink-code], [data-code], [class*='codePane']) :where(*) {
   font-family: var(--ink-code) !important;
   font-variation-settings: 'MONO' 1, 'CASL' 0.85;
   font-variant-ligatures: none;
@@ -109,49 +109,38 @@
   stroke-linecap: round;
 }
 
-@supports (mask-image: linear-gradient(90deg, black, transparent)) {
-  @media (prefers-reduced-motion: no-preference) {
-    html[data-theme='calligraphy'][data-writing] {
-      --calligraphy-mask: linear-gradient(99deg, #000 0 40%, #000e 42%, #0008 47%, #0003 49%, transparent 53%);
-      --calligraphy-entrance: write-in;
-    }
+[data-paper-entrance] {
+  position: fixed;
+  z-index: 1190;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  color: var(--accent-strong);
+  pointer-events: none;
+}
 
-    html[data-theme='calligraphy'][data-writing]:dir(rtl) {
-      --calligraphy-mask: linear-gradient(261deg, #000 0 40%, #000e 42%, #0008 47%, #0003 49%, transparent 53%);
-      --calligraphy-entrance: write-in-rtl;
-    }
+[data-brush-line] {
+  display: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  pointer-events: none;
+}
 
-    html[data-theme='calligraphy'][data-writing] :is(
-      header, aside, .MuiAppBar-root, h1, h2, h3,
-      [data-instruction], [data-visual-scene], [data-seasonal-shelf], .MuiOutlinedInput-notchedOutline,
-      :is(main, [data-seasonal-content]) :is(svg:not([class*='MuiSvgIcon']), canvas:not([data-season]), pre, p, form, table, button, [role='button'])
-    ) {
-      mask-size: 280% 100%;
-      mask-repeat: no-repeat;
-      animation: var(--calligraphy-entrance) 710ms cubic-bezier(.31, .06, .21, .97) both;
-    }
+@media (prefers-reduced-motion: no-preference) {
+  html[data-theme='calligraphy'][data-writing] {
+    --calligraphy-entrance: write-in;
+  }
 
-    html[data-theme='calligraphy'][data-writing] :is(h2, h3, [data-visual-scene], pre) { animation-delay: 105ms; }
-    html[data-theme='calligraphy'][data-writing] :is([data-visual-scene] svg, main canvas:not([data-season])) { animation-delay: 155ms; }
-    html[data-theme='calligraphy'][data-writing] :is(:focus-visible, :focus-within) { animation: none; }
-
-    html[data-theme='calligraphy'][data-writing] [data-brush-line] {
-      animation: ink-line 610ms 110ms cubic-bezier(.29, .07, .22, .98) both;
-    }
+  html[data-theme='calligraphy'][data-writing] [data-brush-line] {
+    display: inline;
+    animation: var(--calligraphy-entrance) 820ms var(--ink-delay, 0ms) cubic-bezier(.27, .09, .22, .99) both;
   }
 }
 
 @keyframes write-in {
-  from { mask-image: var(--calligraphy-mask); mask-position: 100% center; }
-  to { mask-image: var(--calligraphy-mask); mask-position: 0 center; }
-}
-
-@keyframes write-in-rtl {
-  from { mask-image: var(--calligraphy-mask); mask-position: 0 center; }
-  to { mask-image: var(--calligraphy-mask); mask-position: 100% center; }
-}
-
-@keyframes ink-line {
-  from { stroke-dasharray: var(--ink-length); stroke-dashoffset: var(--ink-length); }
-  to { stroke-dasharray: var(--ink-length); stroke-dashoffset: 0; }
+  0% { opacity: .62; stroke-dasharray: 1; stroke-dashoffset: 1; }
+  72% { opacity: .55; stroke-dasharray: 1; stroke-dashoffset: 0; }
+  100% { opacity: 0; stroke-dasharray: 1; stroke-dashoffset: 0; }
 }

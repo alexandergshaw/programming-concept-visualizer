@@ -52,10 +52,9 @@ export default async function RootLayout({
   const initialTheme = normalizeTheme(cookieStore.get(THEME_COOKIE)?.value);
 
   return (
-    <html lang="en" data-theme={initialTheme} suppressHydrationWarning>
-      <body
-        className={`${geistSans.variable} ${geistMono.variable} ${lora.variable} ${brush.variable} ${handwriting.variable} ${writingMono.variable} antialiased`}
-      >
+    <html lang="en" data-theme={initialTheme} suppressHydrationWarning
+      className={`${geistSans.variable} ${geistMono.variable} ${lora.variable} ${brush.variable} ${handwriting.variable} ${writingMono.variable}`}>
+      <body className="antialiased">
         {initialTheme === 'calligraphy' && <script dangerouslySetInnerHTML={{ __html: writeOnInitialPaint }} />}
         <Providers initialTheme={initialTheme}>{children}</Providers>
         <Analytics />

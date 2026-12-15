@@ -33,7 +33,7 @@ const chartOptions = {
 const ConstantsAndMultipleComplexitiesSection = () => {
     const [theme] = useThemePreference();
     const colors = useThemeColors();
-    const [inkFont, setInkFont] = useState<string>();
+    const [inkFonts, setInkFonts] = useState<{ lettering: string; numbers: string }>();
     const paper = theme === 'calligraphy' || theme === 'parchment';
     const seriesColor = (token: '--info' | '--danger' | '--warning' | '--success') => paper ? colors[token] : `var(${token})`;
 
@@ -41,14 +41,18 @@ const ConstantsAndMultipleComplexitiesSection = () => {
         if (theme !== 'calligraphy' || !document.fonts) return;
         let active = true;
         void document.fonts.ready.then(() => {
-            if (active) setInkFont(getComputedStyle(document.body).getPropertyValue('--font-kalam').trim());
+            if (active) {
+                const style = getComputedStyle(document.body);
+                setInkFonts({ lettering: style.getPropertyValue('--font-kalam').trim(), numbers: style.getPropertyValue('--font-geist-mono').trim() });
+            }
         });
         return () => { active = false; };
     }, [theme]);
 
-    const family = theme === 'calligraphy' && inkFont ? inkFont : undefined;
+    const family = theme === 'calligraphy' ? inkFonts?.lettering : undefined;
+    const numeralFamily = theme === 'calligraphy' ? inkFonts?.numbers || 'monospace' : undefined;
     const axisInk = paper ? {
-        ticks: { color: colors['--ink'], font: family ? { family } : undefined },
+        ticks: { color: colors['--ink'], font: numeralFamily ? { family: numeralFamily } : undefined },
         grid: { color: colors['--line'] },
     } : {};
     const titleInk = paper ? { color: colors['--ink'], font: family ? { family } : undefined } : {};

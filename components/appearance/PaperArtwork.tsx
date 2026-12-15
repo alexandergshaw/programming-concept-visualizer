@@ -3,6 +3,65 @@
 import { useEffect } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
 
+const SVG = 'http://www.w3.org/2000/svg';
+const stages = [
+  ['shell', 'header, .MuiAppBar-root, aside', 0],
+  ['heading', 'h1, h2, h3', 40],
+  ['reading', 'p, [data-instruction]', 70],
+  ['surface', '[data-seasonal-shelf], .MuiPaper-root, [data-visual-scene]', 105],
+  ['field', 'input, button, textarea, [role="button"]', 115],
+  ['canvas', 'canvas:not([data-season])', 145],
+] as const;
+
+function markMonospacedSurfaces() {
+  const candidates = document.querySelectorAll<HTMLElement>('main :is(.MuiBox-root, .MuiTypography-root, [style*="font-family"])');
+  const marks = Array.from(candidates).filter((node) => {
+    if (node.closest('pre, code, [data-code]')) return false;
+    const family = getComputedStyle(node).fontFamily;
+    return /(?:mono|courier|consolas)/i.test(family) && (!node.parentElement || getComputedStyle(node.parentElement).fontFamily !== family);
+  });
+  const found = new Set(marks);
+  const roots = marks.filter((node) => !node.parentElement || !found.has(node.parentElement));
+  roots.forEach((node) => { node.dataset.inkCode = ''; });
+  return () => roots.forEach((node) => { delete node.dataset.inkCode; });
+}
+
+function stageContours() {
+  const overlay = document.createElementNS(SVG, 'svg');
+  overlay.setAttribute('aria-hidden', 'true');
+  overlay.setAttribute('focusable', 'false');
+  overlay.setAttribute('viewBox', `0 0 ${innerWidth} ${innerHeight}`);
+  overlay.dataset.paperEntrance = '';
+  const rtl = getComputedStyle(document.documentElement).direction === 'rtl';
+  const sign = rtl ? -1 : 1;
+
+  for (const [part, selector, delay] of stages) {
+    let count = 0;
+    for (const surface of document.querySelectorAll(selector)) {
+      if (count >= 4) break;
+      const bounds = surface.getBoundingClientRect();
+      if (bounds.bottom < 16 || bounds.bottom > innerHeight - 4 || bounds.width < 24 || bounds.height < 9) continue;
+      const y = bounds.bottom + 2;
+      const length = Math.min(part === 'heading' ? 170 : 112, bounds.width * (part === 'field' ? .46 : .66));
+      const x = rtl ? bounds.right - 3 : bounds.left + 3;
+      for (const pass of [0, 1]) {
+        const brush = document.createElementNS(SVG, 'path');
+        brush.dataset.brushLine = part;
+        brush.setAttribute('pathLength', '1');
+        const baseline = y + pass * 1.5;
+        const span = length * (1 - pass * .16) * sign;
+        brush.setAttribute('d', `M ${x} ${baseline} Q ${x + span * .35} ${baseline - 3 - pass} ${x + span} ${baseline - 1}`);
+        brush.setAttribute('stroke-width', part === 'heading' && pass === 0 ? '2.7' : pass === 0 ? '1.75' : '.7');
+        brush.style.setProperty('--ink-delay', `${delay + count * 9 + pass * 19}ms`);
+        overlay.append(brush);
+      }
+      count++;
+    }
+  }
+  document.body.append(overlay);
+  return () => overlay.remove();
+}
+
 function stageLines() {
   const staged: SVGGeometryElement[] = [];
   const selector = ':is(main, [data-seasonal-content], [data-visual-scene]) svg:not([class*="MuiSvgIcon"]) :is(path, line, polyline, circle, rect)';
@@ -15,47 +74,63 @@ function stageLines() {
     if (style.stroke === 'none' || style.strokeDasharray !== 'none' || style.fill !== 'none') continue;
     const length = mark.getTotalLength();
     if (length > 0 && Number.isFinite(length)) {
-      mark.style.setProperty('--ink-length', `${Math.ceil(length)}px`);
-      mark.dataset.brushLine = '';
-      staged.push(mark);
+      const ink = mark.cloneNode(false) as SVGGeometryElement;
+      for (const attribute of ['id', 'role', 'tabindex', 'marker-start', 'marker-mid', 'marker-end']) ink.removeAttribute(attribute);
+      ink.setAttribute('aria-hidden', 'true');
+      ink.setAttribute('focusable', 'false');
+      ink.setAttribute('pathLength', '1');
+      ink.setAttribute('stroke-width', `${Math.min(7, Math.max(1.8, Number.parseFloat(style.strokeWidth) + .55))}`);
+      ink.style.pointerEvents = 'none';
+      ink.style.setProperty('--ink-delay', '105ms');
+      ink.dataset.brushLine = 'diagram';
+      mark.after(ink);
+      staged.push(ink);
     }
   }
-  return () => {
-    staged.forEach((mark) => {
-      delete mark.dataset.brushLine;
-      mark.style.removeProperty('--ink-length');
-    });
-  };
+  return () => staged.forEach((mark) => mark.remove());
 }
 
-export default function PaperArtwork() {
+export default function PaperArtwork({ calligraphy }: { calligraphy: boolean }) {
   const pathname = usePathname();
   const search = useSearchParams();
   const lesson = search?.get('concept');
   const compact = search?.get('embed') === '1';
 
   useEffect(() => {
+    let clear: (() => void) | undefined;
+    const next = window.requestAnimationFrame(() => { clear = markMonospacedSurfaces(); });
+    return () => { window.cancelAnimationFrame(next); clear?.(); };
+  }, [calligraphy, pathname, lesson]);
+
+  useEffect(() => {
     const html = document.documentElement;
     const motion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
-    if (compact || window.self !== window.top || motion?.matches) {
+    if (!calligraphy || compact || window.self !== window.top || motion?.matches) {
       delete html.dataset.writing;
       return;
     }
     html.dataset.writing = '';
     const clearLines = stageLines();
+    const clearContours = stageContours();
     const stop = () => {
       delete html.dataset.writing;
       clearLines();
+      clearContours();
     };
     const timer = window.setTimeout(stop, 1100);
     motion?.addEventListener?.('change', stop);
+    window.addEventListener('resize', stop, { once: true });
+    window.addEventListener('scroll', stop, { once: true, passive: true });
     return () => {
       window.clearTimeout(timer);
       motion?.removeEventListener?.('change', stop);
+      window.removeEventListener('resize', stop);
+      window.removeEventListener('scroll', stop);
       stop();
     };
-  }, [compact, pathname, lesson]);
+  }, [calligraphy, compact, pathname, lesson]);
 
+  if (!calligraphy) return null;
   return (
     <svg width="0" height="0" aria-hidden="true" focusable="false" style={{ position: 'absolute' }}>
       <defs>
