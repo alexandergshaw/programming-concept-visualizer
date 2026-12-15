@@ -40,11 +40,30 @@ async function landing(page) {
 }
 
 async function goalState(page) {
-  return selector(page).evaluate(group => ({
-    url: location.href,
-    checked: [...group.querySelectorAll('input[type="radio"]:checked')].map(input => input.value),
-    focus: document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.tagName ?? null,
-  }));
+  return selector(page).evaluate(group => {
+    const section = group.closest('section');
+    return {
+      url: location.href,
+      checked: [...group.querySelectorAll('input[type="radio"]:checked')].map(input => input.value),
+      panelHeading: section.querySelector('h3')?.textContent ?? null,
+      panelHrefs: [...section.querySelectorAll('a[href]')].map(anchor => anchor.getAttribute('href')),
+      focus: document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.tagName ?? null,
+    };
+  });
+}
+
+async function settledGoalState(page, returnEvidence) {
+  returnEvidence.shortcutAttempts = await waitForLandingEvents(page);
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  const afterReady = await goalState(page);
+  // Record the measured state before the assertion so a mismatch survives in the failure JSON.
+  returnEvidence.afterReady = afterReady;
+  assert.equal(afterReady.checked.length, 1, 'history return must have one native checked goal');
+  const index = titles.indexOf(afterReady.checked[0]);
+  assert.ok(index >= 0, 'history restored an unrecognized goal');
+  assert.deepEqual(afterReady.panelHrefs, paths[index],
+    `After Back, native radio "${afterReady.checked[0]}" disagrees with the selected lesson panel "${afterReady.panelHeading}"`);
+  await verifySelected(page, index);
 }
 
 async function waitForLandingEvents(page) {
@@ -214,9 +233,14 @@ async function readColors(page) {
     const label = active instanceof HTMLInputElement ? active.labels[0] : null;
     const markerElement = label?.querySelector('.goal-face') ?? label ?? active?.closest('a');
     const markerStyle = markerElement ? getComputedStyle(markerElement) : null;
-    const markerBackground = markerElement ? background(markerElement.parentElement) : null;
+    const insetMarker = markerStyle && parseFloat(markerStyle.outlineWidth) + parseFloat(markerStyle.outlineOffset) <= 0;
+    const markerBackground = markerElement ? background(insetMarker ? markerElement : markerElement.parentElement) : null;
     const outline = markerStyle && markerStyle.outlineStyle !== 'none' && parseFloat(markerStyle.outlineWidth) >= 1
-      ? { width: markerStyle.outlineWidth, color: markerStyle.outlineColor, ratio: ratio(atop(rgba(markerStyle.outlineColor), markerBackground.rgb), markerBackground.rgb) }
+      ? {
+        width: markerStyle.outlineWidth, offset: markerStyle.outlineOffset, color: markerStyle.outlineColor,
+        against: insetMarker ? 'target fill' : 'surround', background: markerBackground.rgb,
+        ratio: ratio(atop(rgba(markerStyle.outlineColor), markerBackground.rgb), markerBackground.rgb),
+      }
       : null;
     return {
       theme: document.documentElement.getAttribute('data-theme'),
@@ -255,12 +279,13 @@ async function inspectVisibleFocus(page, index) {
     const face = active instanceof HTMLInputElement ? active.labels[0].querySelector('.goal-face') : active;
     const rect = face.getBoundingClientRect();
     const style = getComputedStyle(face);
-    const extent = parseFloat(style.outlineWidth) + Math.max(0, parseFloat(style.outlineOffset));
+    const extent = Math.max(0, parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset));
     const outline = [rect.left - extent, rect.top - extent, rect.right + extent, rect.bottom + extent];
     const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
     return {
       viewport: [innerWidth, innerHeight], outline, outlineStyle: style.outlineStyle,
-      outlineWidth: style.outlineWidth, outlineColor: style.outlineColor, hitSize: [rect.width, rect.height],
+      outlineWidth: style.outlineWidth, outlineOffset: style.outlineOffset, outsideExtent: extent,
+      outlineColor: style.outlineColor, hitSize: [rect.width, rect.height],
       active: document.activeElement === active && active.matches(':focus-visible'),
       hit: hit === active || face.contains(hit) || Boolean(active.labels?.[0]?.contains(hit)),
     };
@@ -329,8 +354,7 @@ async function journey(page, row) {
   await region(page).waitFor({ state: 'visible' });
   assert.equal(new URL(page.url()).pathname, '/');
   row.firstReturn = { beforeReady: await goalState(page) };
-  row.firstReturn.shortcutAttempts = await waitForLandingEvents(page);
-  row.firstReturn.afterReady = await goalState(page);
+  await settledGoalState(page, row.firstReturn);
   await selectGoal(page, 1);
   row.firstReturn.afterSelecting = await goalState(page);
   await verifySelected(page, 1);
@@ -338,8 +362,7 @@ async function journey(page, row) {
   await page.goBack({ waitUntil: 'domcontentloaded' });
   await region(page).waitFor({ state: 'visible' });
   row.secondReturn = { beforeReady: await goalState(page) };
-  row.secondReturn.shortcutAttempts = await waitForLandingEvents(page);
-  row.secondReturn.afterReady = await goalState(page);
+  await settledGoalState(page, row.secondReturn);
   row.returnUrl = page.url();
   assert.equal(new URL(row.returnUrl).pathname, '/');
 }
