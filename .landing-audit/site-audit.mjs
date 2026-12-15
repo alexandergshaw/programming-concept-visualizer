@@ -106,6 +106,9 @@ function measure() {
 async function newContext(theme, width, height) {
   const context = await browser.newContext({ viewport: { width, height }, reducedMotion: 'reduce' });
   await context.addCookies([{ name: 'pcv_theme', value: theme, url: base }]);
+  await context.addInitScript(({ theme, origin }) => {
+    if (location.origin === origin) localStorage.setItem('pcv:theme', theme);
+  }, { theme, origin: new URL(base).origin });
   return context;
 }
 
@@ -116,7 +119,7 @@ async function inspect(task, index) {
   page.on('pageerror', error => errors.push(String(error.message).split('\n')[0]));
   try {
     const response = await page.goto(new URL(task.pathname, base).href, { waitUntil: 'domcontentloaded', timeout: 20000 });
-    await page.locator('h1, .js-content-inner h2, article h2').first().waitFor({ state: 'visible', timeout: 12000 });
+    await page.locator('h1, .js-content-inner h3, .js-content-inner h4, .js-content-inner h5, article h2').first().waitFor({ state: 'visible', timeout: 12000 });
     await page.evaluate(() => Promise.race([document.fonts.ready, new Promise(done => setTimeout(done, 2000))]));
     if (task.rtl) await page.evaluate(() => { document.documentElement.dir = 'rtl'; });
     const metrics = await page.evaluate(measure);
@@ -178,7 +181,7 @@ async function pythonProbe(width, theme) {
       const title = [...document.querySelectorAll('h1,h4')].find(el => !el.closest('aside'));
       const current = document.querySelector('[aria-label="Current step"]');
       return {
-        viewport: [innerWidth, innerHeight], comparisonOpen: comparison?.open,
+        viewport: [innerWidth, innerHeight], theme: document.documentElement.dataset.theme, comparisonOpen: comparison?.open,
         solutionOpen: changed?.querySelector('details')?.open,
         titleLevel: title?.tagName, title: read(title),
         traceCode: read(code?.parentElement), traceState: read(current), comparison: read(comparison), worked: read(worked), changed: read(changed),
@@ -206,7 +209,7 @@ async function pythonProbe(width, theme) {
         return { text: node.textContent, color: s.color, background: s.backgroundColor, fontSize: s.fontSize,
           decoration: s.textDecorationLine, bounds: node.getBoundingClientRect().toJSON() };
       };
-      return { before: read(before), after: read(after), actualLabel: el.previousElementSibling?.textContent };
+      return { theme: document.documentElement.dataset.theme, before: read(before), after: read(after), actualLabel: el.previousElementSibling?.textContent };
     });
     const image = `python-runtime-delta-${theme}-${width}.png`;
     await delta.locator('..').screenshot({ path: resolve(output, image), animations: 'disabled', timeout: 10000 });
