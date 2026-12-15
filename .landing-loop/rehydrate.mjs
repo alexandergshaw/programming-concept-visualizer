@@ -47,7 +47,7 @@ const restoredState = readFileSync(`${incoming}/state/state.json`);
 require(hash(restoredState) === source.stateSha256, 'restored state SHA-256');
 const old = JSON.parse(restoredState);
 require(old.revision === source.revision && old.policy.workspace === candidate && Date.now() < old.policy.deadline &&
-  old.items['landing-learning-paths']?.status === 'ready-to-build' &&
+  old.items['landing-learning-paths']?.status === 'implemented' &&
   Object.values(old.operations).every(op => op.status === 'terminated' && op.reconciled), 'restored revision, bounds and runner quiescence');
 const current = run(node, ['--experimental-strip-types', '--experimental-loader', './src/tools/backlog/resolve-ts-hook.ts',
   process.argv[3], `${incoming}/state/state.json`, `${incoming}/exchange/policy.json`]).trim();
