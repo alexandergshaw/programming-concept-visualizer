@@ -4,6 +4,7 @@ import { useEffect, useRef } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
 
 const SVG = 'http://www.w3.org/2000/svg';
+const initialPaintWindow = 800;
 const stages = [
   ['shell', 'header, .MuiAppBar-root, aside', 0],
   ['heading', 'h1, h2, h3', 40],
@@ -151,23 +152,50 @@ export default function PaperArtwork({ calligraphy }: { calligraphy: boolean }) 
       delete html.dataset.writing;
       return;
     }
-    const cleanups: (() => void)[] = [];
-    const stop = () => {
-      window.clearTimeout(timer);
-      motion?.removeEventListener?.('change', stop);
-      window.removeEventListener('resize', stop);
-      delete html.dataset.writing;
-      for (const clear of cleanups.splice(0)) clear();
+    let stopEntrance: (() => void) | undefined;
+    let startupTimer: number | undefined;
+    let startupFrame: number | undefined;
+    const start = () => {
+      if (!host.current || motion?.matches) return;
+
+      const cleanups: (() => void)[] = [];
+      const stop = () => {
+        window.clearTimeout(timer);
+        motion?.removeEventListener?.('change', stop);
+        window.removeEventListener('resize', stop);
+        delete html.dataset.writing;
+        for (const clear of cleanups.splice(0)) clear();
+      };
+      const timer = window.setTimeout(stop, 980);
+      stopEntrance = stop;
+      cleanups.push(stageLines());
+      // MUI restores attributes on body siblings after Settings closes. Keep the
+      // decorative SVG's own aria-hidden on a nested element.
+      cleanups.push(stageContours(host.current));
+      html.dataset.writing = '';
+      motion?.addEventListener?.('change', stop);
+      window.addEventListener('resize', stop, { once: true });
     };
-    const timer = window.setTimeout(stop, 980);
-    cleanups.push(stageLines());
-    // MUI restores attributes on body siblings after Settings closes. Keep the
-    // decorative SVG's own aria-hidden on a nested element.
-    cleanups.push(stageContours(host.current));
-    html.dataset.writing = '';
-    motion?.addEventListener?.('change', stop);
-    window.addEventListener('resize', stop, { once: true });
-    return stop;
+    // Initial navigation can still be mounting the lesson's interactive widgets.
+    // Give that startup work a frame before starting the decorative clock.
+    const afterLoad = () => {
+      startupTimer = window.setTimeout(() => {
+        startupFrame = window.requestAnimationFrame(start);
+      }, Math.max(0, initialPaintWindow - performance.now()));
+    };
+    if (document.readyState !== 'complete') {
+      window.addEventListener('load', afterLoad, { once: true });
+    } else if (performance.now() < initialPaintWindow) {
+      afterLoad();
+    } else {
+      start();
+    }
+    return () => {
+      window.removeEventListener('load', afterLoad);
+      if (startupTimer !== undefined) window.clearTimeout(startupTimer);
+      if (startupFrame !== undefined) window.cancelAnimationFrame(startupFrame);
+      stopEntrance?.();
+    };
   }, [calligraphy, compact, pathname, lesson]);
 
   if (!calligraphy) return null;

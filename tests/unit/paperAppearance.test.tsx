@@ -124,7 +124,7 @@ afterEach(() => {
 });
 
 describe('Paper Settings appearances', () => {
-  it('keeps the entrance running through scroll and removes strokes at a newly focused field', () => {
+  it('keeps the entrance running through scroll and removes strokes at a newly focused field', async () => {
     setThemePreference('calligraphy');
     const getBounds = HTMLElement.prototype.getBoundingClientRect;
     jest.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
@@ -133,6 +133,7 @@ describe('Paper Settings appearances', () => {
     });
 
     render(<LessonFixture />);
+    await waitFor(() => expect(root()).toHaveAttribute('data-writing'));
     const overlay = document.querySelector('[data-paper-entrance]');
     expect(overlay).toHaveAttribute('aria-hidden', 'true');
     expect(overlay?.parentElement).not.toBe(document.body);
