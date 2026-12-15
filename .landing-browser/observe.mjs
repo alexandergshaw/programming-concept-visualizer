@@ -409,6 +409,7 @@ async function go(page, link, path, title) {
 async function journey(page, row) {
   row.defaultLinks = await verifySelected(page, 0);
   row.keyboardUrl = page.url();
+  if (production) row.initialKeyboardReadiness = await waitForLandingEvents(page);
   await radio(page, 0).focus();
   await radio(page, 0).press('ArrowRight');
   await assertFocus(radio(page, 1));
