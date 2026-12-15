@@ -127,16 +127,91 @@ async function tabTo(page, target, maximum = 100) {
   for (let i = 0; i < maximum && !await target.evaluate(el => el === document.activeElement); i++) await page.keyboard.press('Tab');
   assert.ok(await target.evaluate(el => el === document.activeElement), 'native Tab did not reach the exact For Loop workbench control');
 }
+
+async function witnessedActivation(page, control, name, input, activate, outcome, readOutcome, owner) {
+  if (mode !== 'production') {
+    await activate();
+    return outcome();
+  }
+  const evidence = { name, input, url: page.url(), hydration: { budgetMs: 5000 } };
+  ((owner ?? report.cases.at(-1)).inputWitnesses ??= []).push(evidence);
+  const began = performance.now();
+  const deadline = began + evidence.hydration.budgetMs;
+  const probe = timeout => control.evaluate(node => {
+    const props = Object.getOwnPropertyNames(node).find(key => key.startsWith('__reactProps$'));
+    const activation = props && node[props]?.onClick;
+    return { connected: node.isConnected, reactProps: Boolean(props), activation: typeof activation === 'function',
+      documentMs: performance.now(), originMs: performance.timeOrigin, documentState: document.readyState,
+      label: node.getAttribute('aria-label') ?? node.textContent.trim(), disabled: node.disabled, focused: node === document.activeElement };
+  }, undefined, { timeout });
+  try {
+    while (performance.now() < deadline) {
+      const sample = await probe(Math.max(1, deadline - performance.now()));
+      evidence.hydration.first ??= sample;
+      evidence.hydration.last = sample;
+      if (sample.connected && sample.activation) break;
+      await new Promise(resolve => setTimeout(resolve, Math.min(50, Math.max(0, deadline - performance.now()))));
+    }
+  } catch (error) {
+    evidence.hydration.probeError = error.message;
+  } finally {
+    evidence.hydration.elapsedMs = performance.now() - began;
+  }
+
+  try {
+    assert.ok(evidence.hydration.last?.connected && evidence.hydration.last.activation,
+      `${name}: React click prop was not attached to the exact control within 5 seconds`);
+    evidence.before = await readOutcome();
+    await control.evaluate(button => {
+      const describe = node => node instanceof Element ? { tag: node.tagName, id: node.id || null,
+        label: node.getAttribute('aria-label'), role: node.getAttribute('role'), text: node.textContent.trim().slice(0, 80) } : null;
+      const types = ['pointerdown', 'pointerup', 'keydown', 'keyup', 'click'];
+      const events = [];
+      const listen = event => {
+        const path = event.composedPath();
+        events.push({ type: event.type, trusted: event.isTrusted, expectedTarget: path.includes(button),
+          target: describe(event.target), closestControl: describe(event.target?.closest?.('button,[role=button]')),
+          active: describe(document.activeElement), key: event.key ?? null, pointerType: event.pointerType ?? null,
+          point: typeof event.clientX === 'number' ? [event.clientX, event.clientY] : null,
+          documentMs: performance.now() });
+      };
+      for (const type of types) window.addEventListener(type, listen, true);
+      window.__paperExactActivation = () => {
+        for (const type of types) window.removeEventListener(type, listen, true);
+        delete window.__paperExactActivation;
+        return { events, exactControl: describe(button), stillConnected: button.isConnected, active: describe(document.activeElement) };
+      };
+    });
+    evidence.action = 'single';
+    await activate();
+    await outcome();
+  } catch (error) {
+    evidence.error = error.message;
+    throw error;
+  } finally {
+    evidence.delivery = await page.evaluate(() => window.__paperExactActivation?.() ?? null).catch(error => ({ error: error.message }));
+    evidence.after = await readOutcome().catch(error => ({ error: error.message }));
+  }
+
+  const events = evidence.delivery?.events ?? [];
+  const delivered = type => events.some(event => event.type === type && event.trusted && event.expectedTarget &&
+    (type !== 'keydown' || event.key === 'Enter'));
+  assert.ok(delivered('click') && delivered(input === 'keyboard' ? 'keydown' : 'pointerdown'),
+    `${name}: expected trusted ${input} and click on the exact control, inspect inputWitnesses`);
+}
+
 async function themeMenu(page, input = 'pointer') {
   const button = settings(page);
   await button.scrollIntoViewIfNeeded();
-  if (input === 'touch') await button.tap();
-  else if (input === 'keyboard') {
-    await button.focus();
-    await button.press('Enter');
-  } else await button.click();
   const menu = page.getByRole('menu');
-  await menu.waitFor();
+  await witnessedActivation(page, button, 'Settings', input, async () => {
+    if (input === 'touch') await button.tap();
+    else if (input === 'keyboard') {
+      await button.focus();
+      await button.press('Enter');
+    } else await button.click();
+  }, () => menu.waitFor(), async () => ({ visibleMenu: await menu.isVisible(),
+    expanded: await button.getAttribute('aria-expanded', { timeout: 1000 }) }));
   return menu;
 }
 function choice(menu, name) {
@@ -1795,8 +1870,10 @@ async function reflowCase(row) {
       await forLoopStep(page, 'Create List').waitFor();
       await tabTo(page, next);
       record.next = await geometry(page);
-      await next.press('Enter');
-      await forLoopStep(page, 'Start For Loop').waitFor();
+      const beforeStep = forLoopStep(page, 'Create List');
+      const afterStep = forLoopStep(page, 'Start For Loop');
+      await witnessedActivation(page, next, 'For Loop Next Step', 'keyboard', () => next.press('Enter'),
+        () => afterStep.waitFor(), async () => ({ createListVisible: await beforeStep.isVisible(), startForLoopVisible: await afterStep.isVisible() }), record);
       record.workbench = { id: await forLoop(page).getAttribute('id'), step: await forLoopStep(page, 'Start For Loop').innerText(),
         code: await forLoopCode(page).boundingBox(), control: await next.boundingBox() };
       await themeMenu(page, 'keyboard');
