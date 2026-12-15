@@ -100,7 +100,7 @@ export default function LearningPaths({ hidden }: { hidden: boolean }) {
               '&:hover .goal-face': { borderColor: 'var(--accent-strong)' },
             }}>
               <input type="radio" name={name} value={label} checked={selected === index} onChange={() => setSelected(index)} onClick={() => setSelected(index)} />
-              <Box component="span" className="goal-face" sx={{
+              <Box component="span" className="goal-face" data-paper-surface sx={{
                 display: 'grid', gridTemplateColumns: '1fr auto', alignContent: 'center', alignItems: 'center', gap: 0.75,
                 minHeight: 86, minInlineSize: 0, p: { xs: 1.15, sm: 1.5 }, borderRadius: 2,
                 border: '1px solid var(--line-strong)', bgcolor: 'var(--paper-raised)', color: 'var(--ink)',
@@ -113,7 +113,7 @@ export default function LearningPaths({ hidden }: { hidden: boolean }) {
           ))}
         </Box>
 
-        <Box sx={{ minInlineSize: 0, p: { xs: 1.5, sm: 2 }, borderRadius: 2.5, border: '1px solid var(--line)', bgcolor: 'var(--paper-raised)', color: 'var(--ink)' }}>
+        <Box data-paper-surface sx={{ minInlineSize: 0, p: { xs: 1.5, sm: 2 }, borderRadius: 2.5, border: '1px solid var(--line)', bgcolor: 'var(--paper-raised)', color: 'var(--ink)' }}>
           <Box aria-live="polite" aria-atomic="true" sx={{ mb: 1.25 }}>
             <Typography component="h3" sx={{ fontSize: { xs: '1.16rem', sm: '1.28rem' }, lineHeight: 1.2, fontWeight: 750, textWrap: 'balance' }}>{goal.title}</Typography>
             <Typography variant="body2" sx={{ color: 'var(--ink-soft)', mt: 0.5 }}>{goal.description}</Typography>

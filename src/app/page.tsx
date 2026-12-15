@@ -109,6 +109,7 @@ export default function LandingPage() {
     return (
       <Box
         key={node.id}
+        data-paper-surface
         role="button"
         tabIndex={0}
         onClick={() => go(node.route)}

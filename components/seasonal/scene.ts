@@ -89,18 +89,27 @@ export function mountScene(canvas: HTMLCanvasElement, season: Season, animated: 
     const stage = animated ? elapsed % 17 : 10;
     drawPaintEdge(context, season, left, top, span, depth, paint, dark);
     drawGround(context, season, left, top, span, depth, accumulation, dark);
-    if (span >= 30 && season === 'spring') {
+    const squirrel = span >= 30 && season === 'spring';
+    const fallingApple = animated && span >= 32 && season === 'autumn' && stage > 9 && stage < 10.1;
+    if (!squirrel && !fallingApple) return;
+    // Keep moving details inside the same reserved band as the painted ground.
+    context.save();
+    context.beginPath();
+    context.rect(left, top, span, depth);
+    context.clip();
+    if (squirrel) {
       const run = deliberate > 0 ? 1 - deliberate : Math.min(1, stage / 2.6);
       drawSquirrel(context, left + span * (.24 + run * .49), bottom - Math.min(13, depth * .27),
         Math.min(25, span * .31, depth * .72), 1, animated && run < 1 ? elapsed * 15 : 0, dark);
     }
-    if (animated && span >= 32 && season === 'autumn' && stage > 9 && stage < 10.1) {
+    if (fallingApple) {
       const fall = (stage - 9) / 1.1;
       const treeHeight = Math.min(depth, span * .36, 70);
       const x = left + Math.min(span, 200) * .73 + treeHeight * .13;
       drawParticle(context, 'apple', x + fall * 5, bottom - treeHeight * .82 * (1 - fall * fall),
         Math.max(2, treeHeight * .063), fall * 2, 1, dark);
     }
+    context.restore();
   }
 
   function draw(context: CanvasRenderingContext2D) {

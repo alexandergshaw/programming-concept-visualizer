@@ -2,17 +2,17 @@
 
 import { useEffect, useRef } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
+import { readBrushCorners, roundedBrushPath } from './brushGeometry';
+import { brushLettering } from './brushLettering';
 
 const SVG = 'http://www.w3.org/2000/svg';
 const initialPaintWindow = 800;
 const maxFrameAge = 50;
 const stages = [
-  ['shell', 'header, .MuiAppBar-root, aside', 0],
-  ['heading', 'h1, h2, h3', 40],
-  ['reading', 'p, [data-instruction]', 70],
-  ['surface', '[data-seasonal-shelf], .MuiPaper-root, [data-visual-scene]', 105],
-  ['field', 'input, button, textarea, [role="button"]', 115],
-  ['canvas', 'canvas:not([data-season])', 145],
+  ['shell', 'header, .MuiAppBar-root, .js-sidebar, aside', 3, 0],
+  ['surface', '[data-paper-surface], [data-seasonal-shelf], .MuiPaper-root, [data-visual-scene]', 12, 55],
+  ['field', 'input:not([type="radio"]), button, textarea, [role="button"]:not([data-paper-surface])', 9, 109],
+  ['canvas', 'canvas:not([data-season])', 3, 155],
 ] as const;
 
 function markMonospacedSurfaces() {
@@ -41,37 +41,59 @@ function stageContours(host: HTMLDivElement) {
   overlay.setAttribute('viewBox', `0 0 ${innerWidth} ${innerHeight}`);
   overlay.dataset.paperEntrance = '';
   const rtl = getComputedStyle(document.documentElement).direction === 'rtl';
-  const sign = rtl ? -1 : 1;
-  const contours: { brush: SVGPathElement; surface: Element; part: string; pass: number }[] = [];
+  const contours: { mark: SVGElement; surface: Element; tracksFocus: boolean; position: (bounds: DOMRect) => void }[] = [];
+  const painted = new Set<Element>();
+  const visible = (bounds: DOMRect) => bounds.bottom > 0 && bounds.top < innerHeight && bounds.right > 0 && bounds.left < innerWidth;
 
-  const position = ({ brush, surface, part, pass }: (typeof contours)[number], bounds: DOMRect) => {
-    const x = rtl ? bounds.right - 3 : bounds.left + 3;
-    const length = Math.min(part === 'heading' ? 170 : 112, bounds.width * (part === 'field' ? .46 : .66));
-    const baseline = bounds.bottom + 2 + pass * 1.5;
-    const span = length * (1 - pass * .16) * sign;
-    brush.setAttribute('d', `M ${x} ${baseline} Q ${x + span * .35} ${baseline - 3 - pass} ${x + span} ${baseline - 1}`);
-  };
-
-  for (const [part, selector, delay] of stages) {
+  for (const [part, selector, limit, delay] of stages) {
     let count = 0;
     for (const surface of document.querySelectorAll(selector)) {
-      if (count >= 4) break;
+      if (count >= limit) break;
+      if (painted.has(surface)) continue;
       const bounds = surface.getBoundingClientRect();
-      if (bounds.bottom < 16 || bounds.bottom > innerHeight - 4 || bounds.width < 24 || bounds.height < 9) continue;
-      if (part === 'field' && surface.contains(document.activeElement)) continue;
+      if (!visible(bounds) || bounds.width < 24 || bounds.height < 14) continue;
+      const tracksFocus = part === 'field' || surface.matches('[role="button"], .goal-face');
+      if (tracksFocus && (surface.contains(document.activeElement) || surface.matches('label:focus-within .goal-face'))) continue;
+      const style = getComputedStyle(surface);
+      if (style.visibility !== 'visible' || style.opacity === '0') continue;
+      const corners = readBrushCorners(style, bounds.width, bounds.height);
       for (const pass of [0, 1]) {
-        const brush = document.createElementNS(SVG, 'path');
-        brush.dataset.brushLine = part;
-        brush.setAttribute('pathLength', '1');
-        const contour = { brush, surface, part, pass };
-        position(contour, bounds);
-        contours.push(contour);
-        brush.setAttribute('stroke-width', part === 'heading' && pass === 0 ? '2.7' : pass === 0 ? '1.75' : '.7');
-        brush.style.setProperty('--ink-delay', `${delay + count * 9 + pass * 19}ms`);
-        overlay.append(brush);
+        const mark = document.createElementNS(SVG, 'path');
+        mark.dataset.brushLine = part;
+        mark.dataset.brushPass = String(pass);
+        mark.setAttribute('pathLength', '1');
+        mark.setAttribute('stroke-width', pass ? '1' : part === 'field' ? '2.1' : '2.8');
+        mark.style.setProperty('--ink-delay', `${delay + count * 10 + pass * 23}ms`);
+        const position = (box: DOMRect) => mark.setAttribute('d', roundedBrushPath(box, corners, pass ? 3.1 : 1.05, rtl));
+        position(bounds);
+        contours.push({ mark, surface, tracksFocus, position });
+        overlay.append(mark);
       }
+      painted.add(surface);
       count++;
     }
+  }
+
+  let headingCount = 0;
+  for (const heading of document.querySelectorAll<HTMLElement>('h1, h2, h3')) {
+    if (headingCount >= 8) break;
+    const bounds = heading.getBoundingClientRect();
+    if (!visible(bounds) || bounds.height < 12) continue;
+    const lettering = brushLettering(heading, bounds);
+    if (!lettering) continue;
+    const mark = document.createElementNS(SVG, 'image');
+    mark.dataset.brushHeading = rtl ? 'rtl' : 'ltr';
+    mark.setAttribute('href', lettering.source);
+    mark.setAttribute('width', String(lettering.width));
+    mark.setAttribute('height', String(lettering.height));
+    mark.style.setProperty('--ink-delay', `${28 + headingCount++ * 24}ms`);
+    const position = (box: DOMRect) => {
+      mark.setAttribute('x', String(box.left + lettering.x));
+      mark.setAttribute('y', String(box.top + lettering.y));
+    };
+    position(bounds);
+    contours.push({ mark, surface: heading, tracksFocus: false, position });
+    overlay.append(mark);
   }
   host.append(overlay);
   let frame: number | undefined;
@@ -81,17 +103,17 @@ function stageContours(host: HTMLDivElement) {
       frame = undefined;
       const bounds = new Map<Element, DOMRect>();
       for (const contour of contours) {
-        if (!contour.brush.isConnected) continue;
+        if (!contour.mark.isConnected) continue;
         const rect = bounds.get(contour.surface) ?? contour.surface.getBoundingClientRect();
         bounds.set(contour.surface, rect);
-        position(contour, rect);
+        contour.position(rect);
       }
     });
   };
   const finishField = (event: FocusEvent) => {
     if (!(event.target instanceof Element)) return;
-    for (const { brush, surface, part } of contours) {
-      if (part === 'field' && surface.contains(event.target)) brush.remove();
+    for (const { mark, surface, tracksFocus } of contours) {
+      if (tracksFocus && (surface.contains(event.target) || surface.matches('label:focus-within .goal-face'))) mark.remove();
     }
   };
   // Keep existing strokes aligned with their source without restarting their animation.
@@ -107,14 +129,15 @@ function stageContours(host: HTMLDivElement) {
 
 function stageLines() {
   const staged: SVGGeometryElement[] = [];
-  const selector = ':is(main, [data-seasonal-content], [data-visual-scene]) svg:not([class*="MuiSvgIcon"]) :is(path, line, polyline, circle, rect)';
+  const selector = ':is(main, [data-seasonal-content], [data-visual-scene]) svg:not([class*="MuiSvgIcon"]) :is(path, line, polyline, polygon, circle, ellipse, rect)';
   for (const mark of document.querySelectorAll<SVGGeometryElement>(selector)) {
     if (staged.length === 90) break;
     if (typeof mark.getTotalLength !== 'function') continue;
-    const bounds = mark.ownerSVGElement?.getBoundingClientRect();
-    if (!bounds || bounds.bottom < 0 || bounds.top > window.innerHeight) continue;
+    const bounds = mark.getBoundingClientRect();
+    if (bounds.bottom < 0 || bounds.top > innerHeight || bounds.right < 0 || bounds.left > innerWidth) continue;
     const style = getComputedStyle(mark);
-    if (style.stroke === 'none' || style.strokeDasharray !== 'none' || style.fill !== 'none') continue;
+    if (style.stroke === 'none' && style.fill === 'none') continue;
+    if (mark.closest('defs, clipPath, mask, marker, symbol') || style.visibility !== 'visible') continue;
     const length = mark.getTotalLength();
     if (length > 0 && Number.isFinite(length)) {
       const ink = mark.cloneNode(false) as SVGGeometryElement;
@@ -122,7 +145,9 @@ function stageLines() {
       ink.setAttribute('aria-hidden', 'true');
       ink.setAttribute('focusable', 'false');
       ink.setAttribute('pathLength', '1');
-      ink.setAttribute('stroke-width', `${Math.min(7, Math.max(1.8, Number.parseFloat(style.strokeWidth) + .55))}`);
+      ink.style.strokeWidth = String(Math.min(7, Math.max(2.2, (Number.parseFloat(style.strokeWidth) || 0) + .55)));
+      ink.style.stroke = 'var(--accent-strong)';
+      ink.style.fill = 'none';
       ink.style.pointerEvents = 'none';
       ink.style.setProperty('--ink-delay', '105ms');
       ink.dataset.brushLine = 'diagram';

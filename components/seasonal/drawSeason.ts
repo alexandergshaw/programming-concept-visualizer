@@ -17,7 +17,7 @@ const ink: Record<Season, [string, string, string, string]> = {
 // Each pass has a weighted belly and a dry, split tip. Shortening the mark
 // reveals the contour from the loaded end as the brush moves along the edge.
 function brush(ctx: SceneContext, x: number, y: number, length: number, weight: number, tilt: number, color: string, opacity: number) {
-  if (length < 1 || weight < .18 || opacity <= 0) return;
+  if (length <= 0 || weight <= 0 || opacity <= 0) return;
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(tilt);
@@ -42,6 +42,9 @@ function brush(ctx: SceneContext, x: number, y: number, length: number, weight: 
   ctx.moveTo(.49, -.72);
   ctx.quadraticCurveTo(.66, -.73, 1.02, -.25);
   ctx.quadraticCurveTo(.63, -.52, .49, -.72);
+  ctx.moveTo(.12, -.55);
+  ctx.quadraticCurveTo(.26, -.92, .43, -.94);
+  ctx.quadraticCurveTo(.32, -.75, .12, -.55);
   ctx.fill();
   ctx.restore();
 }
@@ -56,10 +59,10 @@ export function drawPaintEdge(ctx: SceneContext, season: Season, left: number, t
   const horizontal = Math.min(175, width);
   const bottom = top + height;
   const weight = Math.min(height * .35, horizontal * .14, 16);
-  brush(ctx, left + horizontal * .04, bottom - weight * .52, horizontal * .94 * progress, weight, -.025, base, .45);
+  brush(ctx, left + horizontal * .04, bottom - weight * .52, horizontal * .94 * progress, weight, -.025, base, .28);
   const secondPass = Math.max(0, (progress - .23) / .77);
-  brush(ctx, left + horizontal * .19, bottom - weight * .8, horizontal * .79 * secondPass, weight * .58, -.045, accent, .74);
-  brush(ctx, left + horizontal * .02, bottom - weight * .27, horizontal * .68 * secondPass, weight * .37, -.09, base, .5);
+  brush(ctx, left + horizontal * .19, bottom - weight * .8, horizontal * .79 * secondPass, weight * .58, -.045, accent, .48);
+  brush(ctx, left + horizontal * .02, bottom - weight * .27, horizontal * .68 * secondPass, weight * .37, -.09, base, .42);
   ctx.restore();
 }
 
@@ -97,6 +100,39 @@ function leaf(ctx: SceneContext, x: number, y: number, size: number, angle: numb
   ctx.quadraticCurveTo(-.28, .04, .57, -.41);
   ctx.strokeStyle = vein;
   ctx.lineWidth = .105;
+  ctx.stroke();
+  ctx.restore();
+}
+
+function maple(ctx: SceneContext, x: number, y: number, size: number, angle: number, color: string, vein: string) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(angle);
+  ctx.scale(size, size);
+  ctx.beginPath();
+  ctx.moveTo(0, .61);
+  ctx.quadraticCurveTo(-.79, .63, -.93, .28);
+  ctx.lineTo(-.52, .13);
+  ctx.quadraticCurveTo(-.83, -.11, -.8, -.56);
+  ctx.lineTo(-.34, -.42);
+  ctx.quadraticCurveTo(-.27, -.66, -.04, -.98);
+  ctx.quadraticCurveTo(.21, -.69, .28, -.41);
+  ctx.lineTo(.76, -.62);
+  ctx.quadraticCurveTo(.82, -.11, .49, .12);
+  ctx.lineTo(.91, .22);
+  ctx.quadraticCurveTo(.73, .58, 0, .61);
+  ctx.fillStyle = color;
+  ctx.fill();
+  brush(ctx, -.16, .51, .92, .27, -1.66, vein, .44);
+  ctx.beginPath();
+  ctx.moveTo(.03, .91);
+  ctx.quadraticCurveTo(-.03, .26, -.04, -.69);
+  ctx.moveTo(0, .43);
+  ctx.quadraticCurveTo(-.23, .13, -.62, -.31);
+  ctx.moveTo(0, .43);
+  ctx.quadraticCurveTo(.27, .19, .59, -.32);
+  ctx.strokeStyle = vein;
+  ctx.lineWidth = .092;
   ctx.stroke();
   ctx.restore();
 }
@@ -152,12 +188,15 @@ export function drawParticle(ctx: SceneContext, kind: ParticleKind, x: number, y
         break;
       }
       ctx.beginPath();
-      for (let arm = 0; arm < 3; arm++) {
+      for (let arm = 0; arm < 6; arm++) {
         const angle = arm * Math.PI / 3;
         const dx = Math.cos(angle) * size;
         const dy = Math.sin(angle) * size;
-        ctx.moveTo(-dx, -dy);
+        ctx.moveTo(0, 0);
         ctx.lineTo(dx, dy);
+        ctx.moveTo(dx * .43 - dy * .22, dy * .43 + dx * .22);
+        ctx.lineTo(dx * .69, dy * .69);
+        ctx.lineTo(dx * .43 + dy * .22, dy * .43 - dx * .22);
       }
       ctx.strokeStyle = dark ? '#e5f4ff' : '#7a9db9';
       ctx.lineWidth = Math.max(.8, size * .14);
@@ -169,12 +208,20 @@ export function drawParticle(ctx: SceneContext, kind: ParticleKind, x: number, y
       break;
     case 'spark':
       oval(ctx, 0, 0, size * 1.55, size * 1.55, dark ? '#b5a95740' : '#e4b84242');
-      oval(ctx, 0, 0, size * .58, size * .64, dark ? '#f8e19a' : '#a87722');
+      ctx.beginPath();
+      ctx.moveTo(0, -size);
+      ctx.quadraticCurveTo(size * .18, -size * .12, size * .73, 0);
+      ctx.quadraticCurveTo(size * .16, size * .21, 0, size * .87);
+      ctx.quadraticCurveTo(-size * .14, size * .18, -size, 0);
+      ctx.quadraticCurveTo(-size * .17, -size * .13, 0, -size);
+      ctx.fillStyle = dark ? '#f8e19a' : '#a87722';
+      ctx.fill();
       break;
     case 'leaf': {
       const colors = dark ? darkLeaves : lightLeaves;
       const index = Math.floor(Math.abs(size * 5.7)) % colors.length;
-      leaf(ctx, 0, 0, size, 0, colors[index], dark ? '#ffe3a8a0' : '#653b307f');
+      const silhouette = index % 2 === 0 ? maple : leaf;
+      silhouette(ctx, 0, 0, size, 0, colors[index], dark ? '#ffe3a8a0' : '#653b307f');
       break;
     }
     case 'apple':
@@ -201,6 +248,14 @@ function drift(ctx: SceneContext, width: number, rise: number, dark: boolean) {
   ctx.fill();
   brush(ctx, width * .29, -rise * .49, width * .48, Math.max(.4, rise * .12), -rise / width * .16,
     dark ? '#eff9ff' : '#fbfeff', .8);
+  brush(ctx, width * .42, -rise * .17, width * .47, Math.max(.4, rise * .16), rise / width * .1,
+    dark ? '#99b7cc' : '#bad3e5', .66);
+  for (let index = 0; index < 5; index++) {
+    const position = .28 + index * .12;
+    const weight = Math.max(.35, rise * (.047 + (index % 2) * .021));
+    oval(ctx, width * position, -rise * (.12 + Math.sin(index * .71) * .27), weight * 1.6, weight,
+      dark ? '#edf8ff' : '#fafdff');
+  }
 }
 
 function stem(ctx: SceneContext, x: number, y: number, height: number, bend: number, color: string) {
@@ -218,25 +273,43 @@ function flower(ctx: SceneContext, x: number, y: number, height: number, index: 
   const headY = y - height;
   const foliage = dark ? '#93b395' : '#5e825f';
   const colors = dark ? ['#eaa7bb', '#e8c486', '#bda8de'] : ['#c76f8f', '#bd8b37', '#8870ad'];
+  const tint = dark ? '#f4ced9' : '#e8a7b5';
   stem(ctx, x, y, height, bend, foliage);
   leaf(ctx, x + height * .07, y - height * .31, height * .13, index % 2 ? -.76 : .68, foliage, dark ? '#c4daa9' : '#94b386');
   const radius = height * .13;
-  for (let petalIndex = 0; petalIndex < 5; petalIndex++) {
-    const angle = petalIndex * Math.PI * .4 + index * .44;
-    const x = headX + Math.cos(angle) * radius;
-    const y = headY + Math.sin(angle) * radius;
-    brush(ctx, x, y, radius * 1.65, radius * 1.17, angle, colors[index % colors.length], .91);
+  if (index % 3 === 2) {
+    // A loose violet spike alternates with the broad, open blossoms.
+    for (let tier = 0; tier < 4; tier++) {
+      const level = headY + radius * (.6 - tier * .61);
+      const length = radius * (1.45 - tier * .17);
+      brush(ctx, headX, level, length, radius, -.5 - tier * .15, colors[2], .9);
+      brush(ctx, headX, level, length * .8, radius * .75, -2.6 + tier * .12, tint, .68);
+    }
+    return;
+  }
+  const petals = index % 3 === 0 ? 5 : 7;
+  for (let petalIndex = 0; petalIndex < petals; petalIndex++) {
+    const angle = petalIndex * 2 * Math.PI / petals + index * .44;
+    const petalX = headX + Math.cos(angle) * radius * .36;
+    const petalY = headY + Math.sin(angle) * radius * .36;
+    brush(ctx, petalX, petalY, radius * (1.78 + petalIndex % 2 * .26), radius * 1.3, angle, colors[index % 3], .91);
+    if (petalIndex % 2 === 0) {
+      brush(ctx, petalX, petalY, radius * 1.31, radius * .51, angle - .14, tint, .73);
+    }
   }
   oval(ctx, headX, headY, radius * .55, radius * .55, dark ? '#f7e3aa' : '#f8d98e');
+  oval(ctx, headX - radius * .16, headY - radius * .12, radius * .19, radius * .22, dark ? '#99663f' : '#ab683c');
 }
 
 function leafPile(ctx: SceneContext, width: number, height: number, dark: boolean) {
   const colors = dark ? darkLeaves : lightLeaves;
+  brush(ctx, width * .04, -height * .14, width * .92, height * .65, -.018, colors[3], .26);
   for (let index = 0; index < 16; index++) {
     const position = ((index * 7) % 17 + 1) / 18;
     const rise = Math.sin(Math.PI * position) * ((index % 4) + 1) * height / 4;
     const size = height * (.2 + (index % 3) * .06);
-    leaf(ctx, width * position, -rise, size, index * 1.63, colors[index % colors.length], dark ? '#ffe1b97a' : '#763c2c85');
+    const silhouette = index % 3 === 0 ? maple : leaf;
+    silhouette(ctx, width * position, -rise, size, index * 1.63, colors[index % colors.length], dark ? '#ffe1b97a' : '#763c2c85');
   }
 }
 
@@ -245,9 +318,14 @@ function summerTuft(ctx: SceneContext, x: number, y: number, height: number, dar
   for (let blade = 0; blade < 7; blade++) {
     const bend = (blade - 3) * .24;
     const rise = height * (.48 + ((blade * 3) % 7) * .08);
-    stem(ctx, x + (blade - 3) * height * .09, y, rise, bend, greens[blade % greens.length]);
+    const base = x + (blade - 3) * height * .09;
+    const length = Math.hypot(rise, rise * bend);
+    brush(ctx, base, y, length, Math.max(.65, height * .11), Math.atan2(-rise, rise * bend), greens[blade % greens.length], .82);
     if (blade % 3 === 1) {
-      oval(ctx, x + (blade - 3) * height * .09 + rise * bend, y - rise, height * .055, height * .11, dark ? '#dfca85' : '#ab7b32');
+      const tip = base + rise * bend;
+      const gold = dark ? '#dfca85' : '#ab7b32';
+      brush(ctx, tip, y - rise, height * .2, height * .11, -1.24, gold, .88);
+      brush(ctx, tip, y - rise * .94, height * .15, height * .085, -2.28, gold, .69);
     }
   }
 }
@@ -313,6 +391,9 @@ function pumpkin(ctx: SceneContext, x: number, y: number, size: number, dark: bo
   oval(ctx, -.13, -.43, .37, .42, rind);
   oval(ctx, .13, -.43, .37, .42, rind);
   oval(ctx, 0, -.43, .25, .43, dark ? '#ef9f52' : '#de813c');
+  brush(ctx, -.3, -.79, .43, .13, 1.5, dark ? '#f5ba71' : '#ffc37b', .82);
+  brush(ctx, .26, -.78, .56, .11, 1.67, shadow, .57);
+  brush(ctx, -.19, -.05, .44, .1, -.16, shadow, .44);
   if (carved) {
     ctx.fillStyle = dark ? '#ffdc7c' : '#733922';
     ctx.beginPath();
@@ -345,10 +426,16 @@ function appleTree(ctx: SceneContext, x: number, y: number, height: number, dark
   ctx.closePath();
   ctx.fillStyle = dark ? '#b88a68' : '#885a42';
   ctx.fill();
-  oval(ctx, -.1, -.63, .34, .25, dark ? '#9a7545' : '#a67942');
-  oval(ctx, .19, -.62, .29, .22, dark ? '#9b6443' : '#98613b');
-  oval(ctx, .03, -.76, .31, .22, dark ? '#c59651' : '#c0964c');
-  oval(ctx, -.13, -.77, .21, .16, dark ? '#d2aa66' : '#d5a55a');
+  const canopy = dark ? ['#b88755', '#94584a', '#d6a459', '#b9764e'] : ['#ad784a', '#a45d3f', '#d59d4e', '#c97840'];
+  brush(ctx, -.48, -.49, .81, .34, -.41, canopy[0], .85);
+  brush(ctx, -.32, -.52, .83, .35, -.09, canopy[1], .81);
+  brush(ctx, -.43, -.69, .82, .38, -.23, canopy[2], .9);
+  brush(ctx, -.33, -.8, .69, .34, -.17, canopy[3], .77);
+  for (let index = 0; index < 7; index++) {
+    const x = -.29 + index * .098;
+    const y = -.59 - Math.sin((index + 1) * .43) * .25;
+    brush(ctx, x, y, .14, .103, index * .67, canopy[(index + 2) % 4], .77);
+  }
   apple(ctx, -.23, -.66, .056, dark);
   apple(ctx, .13, -.82, .063, dark);
   apple(ctx, .27, -.57, .055, dark);
@@ -365,6 +452,8 @@ export function drawGround(ctx: SceneContext, season: Season, left: number, top:
   ctx.rect(left, top, width, height);
   ctx.clip();
   ctx.translate(left, top + height);
+  const [wash] = dark ? ink[season].slice(2) : ink[season];
+  brush(ctx, patchWidth * .025, -size * .07, patchWidth * .94, size * .2, -.025, wash, .29);
   if (season === 'winter') {
     drift(ctx, width, size * (.28 + intensity * .5), dark);
     ctx.translate(width * .37, 0);
