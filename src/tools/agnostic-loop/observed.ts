@@ -4,6 +4,7 @@ import { LoopStore } from './store';
 import { digest, canonical } from './json';
 import path from 'node:path';
 import { contained, safeFile } from './paths';
+import { isTestingObservationKind } from './testing-phase';
 import type { ApprovedPatch, Artifact, Context, Envelope, FinalReport, VerificationReport } from './types';
 
 export function applyApprovedPatch(original: Buffer, patch: ApprovedPatch): Buffer {
@@ -27,8 +28,9 @@ export async function importArtifact(store: LoopStore, assignmentId: string, id:
   const relative = path.relative(state.policy.workspace, path.resolve(filename)).split(path.sep).join('/');
   if (!assignment.writePaths.includes(relative)) throw new Error('Artifact source is outside assignment ownership');
   await safeFile(state.policy.workspace, relative);
-  if(state.activities[assignment.activity]?.kind==='testing-observation'){
-    const observation=JSON.parse(await readFile(filename,'utf8'));
+  const bytes = await readFile(filename);
+  if(isTestingObservationKind(state.activities[assignment.activity]?.kind)){
+    const observation=JSON.parse(bytes.toString('utf8'));
     if(!Array.isArray(observation.attachments) || !observation.attachments.length)throw new Error('Testing observation requires actual source attachments');
     for(const attachment of observation.attachments){
       const source=await safeFile(state.policy.workspace,attachment.path);
@@ -36,7 +38,7 @@ export async function importArtifact(store: LoopStore, assignmentId: string, id:
       if(retained.hash!==attachment.hash)throw new Error('Testing observation attachment hash mismatch');
     }
   }
-  const blob = await store.blob(await readFile(filename));
+  const blob = await store.blob(bytes);
   const artifact: Artifact = { id, activity: assignment.activity, version: Object.values(state.artifacts).filter(a => a.activity === assignment.activity).length + 1, hash: blob.hash, path: relative, author: assignment.worker, inputs: Object.keys(assignment.inputs) };
   const observed = (await store.context(state)).artifacts;
   await store.transact({ id: randomUUID(), expectedRevision: state.revision, actor, type: 'artifact.submit', payload: { assignment: assignmentId, artifact, publicationToken: assignment.publicationToken } }, { artifacts: { ...observed, [id]: artifact } });

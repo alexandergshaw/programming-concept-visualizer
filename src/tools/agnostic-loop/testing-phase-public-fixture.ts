@@ -12,7 +12,7 @@ import { digest } from './json';
 import type { Worker } from './types';
 
 const worker = (name: string): Worker => ({ instance: name, context: name + '-context', provider: 'manual', model: 'offline-independent-contract-fixture', settings: {}, tools: ['file', 'process'] });
-async function createFixture({ livePending = false, human = false, humanEnvironment = 'live' as 'live' | 'mock', beforeTesting = '' as '' | 'dirty' | 'untracked', existingRoot = '' } = {}) {
+async function createFixture({ livePending = false, behaviorRequired = false, human = false, humanEnvironment = 'live' as 'live' | 'mock', beforeTesting = '' as '' | 'dirty' | 'untracked', existingRoot = '' } = {}) {
   const root = existingRoot || await mkdtemp(path.join(os.tmpdir(), 'testing-phase-independent-'));
   const project = path.join(root, 'project'), remote = path.join(root, 'remote.git');
   await mkdir(path.join(project, 'docs'), { recursive: true }); await mkdir(path.join(project, 'artifacts'));
@@ -38,7 +38,7 @@ async function createFixture({ livePending = false, human = false, humanEnvironm
     return store.transact(envelope, await observeEvent(store, envelope));
   };
   const criteria = ['works', ...(livePending || human ? ['live-only'] : [])];
-  await event('item.create', { id: 'feature', objective: 'Exercise mandatory testing through real local delivery entry points', owner: 'operator', affectedPaths: ['docs/feature.md', 'artifacts/testing.json', 'artifacts/browser.json', 'artifacts/verification.json', 'artifacts/final.json'], dependencies: [], criteria, requiredArtifacts: {}, requiredGates: [], triage: {} });
+  await event('item.create', { id: 'feature', objective: 'Exercise mandatory testing through real local delivery entry points', owner: 'operator', affectedPaths: ['docs/feature.md', 'artifacts/testing.json', 'artifacts/browser.json', 'artifacts/verification.json', 'artifacts/final.json'], dependencies: [], criteria, requiredArtifacts: {}, requiredGates: behaviorRequired ? ['behavior'] : [], triage: {} });
   const start = async (id: string, activity: string, role: string, author: Worker, writePaths: string[] = [], deliverables: string[] = [], resources: string[] = [], inputs: Record<string, string> = {}) => event('assignment.start', {
     id, item: 'feature', activity, role, worker: author, inputs, writePaths, affectedPaths: writePaths, resources, allowedActions: ['read', 'write', 'review', 'run', 'import'], deadline: Date.now() + 120000, deliverables,
   });

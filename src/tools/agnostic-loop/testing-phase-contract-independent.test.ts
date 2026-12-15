@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import os from 'node:os';
 import path from 'node:path';
 import { createState } from './engine';
-import { assessTestingPhase, assertTestingPhase, testingCategories, type TestingPhaseReport } from './testing-phase';
+import { assessTestingPhase, assertTestingPhase, testingCategories, type TestingDeploymentObservation, type TestingPhaseReport } from './testing-phase';
 import type { Assignment, Candidate, Context, Evidence, StoredArtifact, Worker } from './types';
 
 const hash = (character: string) => character.repeat(64);
@@ -33,6 +33,41 @@ function fixture() {
     cases: [...required].map(category => ({ id: category, category: category as TestingPhaseReport['cases'][number]['category'], requirement: 'works', environment: 'local', phase: 'pre-release', status: 'passed', evidence: ['executed'], rationale: 'Observed the independent process result against the documentation criterion', research: category === 'research' ? ['https://developer.chrome.com/docs/extensions/develop/concepts/service-workers/lifecycle/'] : [] })) };
   const context: Context = { now: 30, candidate, artifacts: { [artifact.id]: artifact }, evidence: { executed: evidence }, testingReports: { [artifact.id]: report }, testingRevision: report.revision };
   return { state, context, report, artifact, evidence, assess: () => assessTestingPhase(state, 'feature', context) };
+}
+
+function pendingProduction(f: ReturnType<typeof fixture>, id: string, requirement: string) {
+  if (!f.state.items.feature.criteria.includes(requirement)) f.state.items.feature.criteria.push(requirement);
+  const live = f.report.categories['live-ui'];
+  live.applicability = 'required';
+  live.rationale = 'Verify the separate production deployment before claiming completion';
+  live.cases.push(id);
+  f.report.cases.push({ id, category: 'live-ui', requirement, environment: 'live', phase: 'post-deploy', status: 'pending',
+    evidence: [], rationale: 'The deployed environment must be observed', research: ['https://www.w3.org/WAI/WCAG22/Understanding/keyboard'] });
+}
+
+function acceptedDeployment(f: ReturnType<typeof fixture>, id: string, requirement: string, cases: string[]) {
+  const observer = worker(`${id}-observer`), reviewer = worker(`${id}-reviewer`);
+  const author = { ...f.state.assignments.author, id: `${id}-author`, activity: id, role: 'verifier', worker: observer,
+    inputs: { [f.artifact.id]: f.artifact.hash } };
+  const checker = { ...f.state.assignments.checker, id: `${id}-checker`, activity: id, worker: reviewer };
+  const artifact: StoredArtifact = { id, activity: id, version: 1, hash: hash('4'), path: `artifacts/${id}.json`,
+    author: observer, inputs: [f.artifact.id], assignment: author.id, acceptedHash: hash('4'), candidate: f.context.candidate };
+  const review = { artifact: id, hash: artifact.hash, verdict: 'clean' as const, findings: [] };
+  const activity = { id, item: 'feature', kind: 'testing-deployment-observation', requirements: [requirement],
+    dependencies: [f.artifact.activity], status: 'accepted' as const, rounds: 1, authors: [observer], reviews: [review] };
+  const observation: TestingDeploymentObservation = { schemaVersion: 1, item: 'feature', candidate: structuredClone(f.context.candidate),
+    revision: { ...f.report.revision }, observer, environment: 'live', status: 'passed', observedAt: 25,
+    provenance: { kind: 'browser', target: 'https://example.invalid/contract', method: 'Simulated assessment context' },
+    attachments: [{ path: 'artifacts/result.txt', hash: hash('5') }], postDeployFor: { report: f.artifact.id, hash: f.artifact.hash, cases } };
+  f.state.assignments[author.id] = author;
+  f.state.assignments[checker.id] = checker;
+  f.state.activities[id] = activity;
+  f.state.artifacts[id] = artifact;
+  f.state.events.push({ id: `${id}-review-event`, actor: 'operator', expectedRevision: f.state.events.length,
+    type: 'review.record', payload: { assignment: checker.id, ...review } });
+  f.context.artifacts[id] = artifact;
+  f.context.testingObservations = { ...f.context.testingObservations, [id]: observation };
+  return { artifact, observation, activity, author, checker };
 }
 
 describe('independent mandatory testing-phase contract', () => {
@@ -105,6 +140,47 @@ describe('independent mandatory testing-phase contract', () => {
     expect(assessTestingPhase(f.state, 'feature', f.context, 'post-deploy').complete).toBe(false);
     expect(f.report.cases.filter(c => c.requirement === 'real-production-result' && c.status === 'passed')).toEqual([]);
   });
+
+  it('combines disjoint deployed observations without resolving unobserved cases or exempting ordinary criteria', () => {
+    const f = fixture();
+    pendingProduction(f, 'first', 'live-only');
+    pendingProduction(f, 'sibling', 'live-only');
+    pendingProduction(f, 'second', 'works');
+    const first = acceptedDeployment(f, 'proof-one', 'live-only', ['first']);
+    const second = acceptedDeployment(f, 'proof-two', 'works', ['second']);
+    second.activity.dependencies = [];
+    expect(f.assess()).toMatchObject({ complete: true, productionComplete: false, postDeployPending: ['sibling'],
+      pendingRequirements: ['live-only'], observedProductionRequirements: [] });
+    first.observation.postDeployFor.cases.push('sibling');
+    expect(assessTestingPhase(f.state, 'feature', f.context, 'post-deploy')).toMatchObject({ complete: true, productionComplete: true,
+      postDeployPending: [], pendingRequirements: [], observedProductionRequirements: ['live-only'] });
+  });
+
+  it.each(['missing-source', 'unfinished-author', 'unfinished-checker', 'mock', 'blocked', 'wrong-item', 'wrong-report',
+    'wrong-hash', 'missing-assignment-input', 'ungranted-case', 'unknown-case', 'pre-release-case', 'duplicate-case', 'stale-candidate', 'stale-diff'] as const)(
+    'keeps a production case pending when its supplemental observation is %s', mode => {
+      const f = fixture();
+      pendingProduction(f, 'release', 'live-only');
+      const { observation, author, checker, activity } = acceptedDeployment(f, 'proof', 'live-only', ['release']);
+      expect(f.assess().productionComplete).toBe(true);
+      if (mode === 'missing-source') delete f.context.artifacts.proof;
+      if (mode === 'unfinished-author') author.status = 'running';
+      if (mode === 'unfinished-checker') checker.status = 'running';
+      if (mode === 'mock') observation.environment = 'mock';
+      if (mode === 'blocked') observation.status = 'blocked';
+      if (mode === 'wrong-item') observation.item = 'another-item';
+      if (mode === 'wrong-report') observation.postDeployFor.report = 'another-report';
+      if (mode === 'wrong-hash') observation.postDeployFor.hash = hash('6');
+      if (mode === 'missing-assignment-input') delete author.inputs[f.artifact.id];
+      if (mode === 'ungranted-case') activity.requirements = ['works'];
+      if (mode === 'unknown-case') observation.postDeployFor.cases.push('unknown');
+      if (mode === 'pre-release-case') observation.postDeployFor.cases.push('research');
+      if (mode === 'duplicate-case') observation.postDeployFor.cases.push('release');
+      if (mode === 'stale-candidate') observation.candidate.digest = hash('6');
+      if (mode === 'stale-diff') observation.revision.diffDigest = hash('6');
+      expect(f.assess()).toMatchObject({ complete: true, productionComplete: false, postDeployPending: ['release'] });
+      expect(assessTestingPhase(f.state, 'feature', f.context, 'post-deploy').complete).toBe(false);
+    });
 
   it('refuses synthetic UI evidence relabeled as a successful live check', () => {
     const f = fixture(); f.report.categories['live-ui'] = { applicability: 'required', rationale: 'Rendered interface needs genuine live evidence when the case claims live', cases: ['ui'] };

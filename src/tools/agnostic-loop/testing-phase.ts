@@ -1,6 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import { canonical, digest } from './json';
-import type { Candidate, Context, LoopState, Worker } from './types';
+import type { Candidate, Context, LoopState, StoredArtifact, Worker } from './types';
 import { fullLinuxGate, testingProject } from './testing-linux';
 import { commandEnvironment } from './candidate';
 
@@ -15,13 +15,20 @@ export type TestingCase = {
 export type TestingObservation = {schemaVersion:1;item:string;candidate:Candidate;revision:TestingRevision;observer:Worker;
   environment:'live'|'mock'|'local';status:'passed'|'failed'|'blocked';observedAt:number;
   provenance:{kind:'browser'|'human';target:string;method:string};attachments:{path:string;hash:string}[]};
+export const deploymentObservationKind = 'testing-deployment-observation';
+export type TestingDeploymentObservation = TestingObservation & {
+  postDeployFor: { report: string; hash: string; cases: string[] };
+};
+export function isTestingObservationKind(kind: string | undefined): boolean {
+  return kind === 'testing-observation' || kind === deploymentObservationKind;
+}
 export type TestingPhaseReport = {
   schemaVersion: 1; item: string; candidate: Candidate; revision: TestingRevision; worker: Worker;
   implementationAuthors?:Worker[];
   categories: Record<TestingCategory,{applicability:'required'|'not-applicable';rationale:string;cases:string[]}>;
   cases: TestingCase[];
 };
-export type TestingAssessment={complete:boolean;productionComplete:boolean;postDeployPending:string[];pendingRequirements:string[];artifact:string|null;problems:string[];limitations:string[]};
+export type TestingAssessment={complete:boolean;productionComplete:boolean;postDeployPending:string[];pendingRequirements:string[];observedProductionRequirements:string[];artifact:string|null;problems:string[];limitations:string[]};
 const requireThat = (value: unknown, message: string): void => { if (!value) throw new Error(`Testing phase: ${message}`); };
 const nonempty = (value: unknown): value is string => typeof value === 'string' && value.trim().length > 0;
 const strings = (value: unknown): value is string[] => Array.isArray(value) && value.every(nonempty);
@@ -39,6 +46,50 @@ function checkedArtifact(state:LoopState,id:string,context:Context,kind:string,i
     const reviewer=state.assignments[String(e.payload.assignment)];return reviewer?.role==='checker' && reviewer.status==='finished' && reviewer.worker.instance!==a.author.instance && reviewer.worker.context!==a.author.context;
   })()),`${kind} needs actual independent completed review`);
   return a;
+}
+
+function checkedObservation(state: LoopState, context: Context, item: string, id: string, kind: string,
+  implementers: Worker[], environment: TestingCase['environment'], status: TestingCase['status']) {
+  const artifact = checkedArtifact(state, id, context, kind, item);
+  const observation = context.testingObservations?.[id] as TestingObservation | undefined;
+  const candidate = status === 'failed' ? artifact.candidate : context.candidate;
+  requireThat(observation?.schemaVersion === 1 && observation.item === item && same(observation.observer, artifact.author) &&
+    (status === 'failed' || same(artifact.candidate, context.candidate)) && candidateCorresponds(observation.candidate, candidate) &&
+    (status === 'failed' || same(observation.revision, context.testingRevision)), 'browser/human observation identity or candidate stale');
+  const record = observation!;
+  requireThat(['browser', 'human'].includes(record.provenance?.kind) && nonempty(record.provenance.target) && nonempty(record.provenance.method) &&
+    Number.isSafeInteger(record.observedAt) && record.observedAt <= context.now, 'observed browser provenance missing');
+  requireThat(record.environment === environment && ['passed', 'failed', 'blocked'].includes(record.status),
+    'live and synthetic observations cannot substitute for each other');
+  requireThat(Array.isArray(record.attachments) && record.attachments.length > 0, 'actual immutable observation attachments required');
+  requireThat(implementers.every(worker => worker.instance !== record.observer.instance && worker.context !== record.observer.context),
+    'observation must be independent of implementation');
+  return { artifact, record };
+}
+
+function deployCasesObserved(state: LoopState, context: Context, item: string, report: StoredArtifact,
+  pending: Map<string, string>, implementers: Worker[]) {
+  const observed = new Set<string>();
+  if (pending.size === 0) return observed;
+  for (const artifact of Object.values(state.artifacts)) {
+    const activity = state.activities[artifact.activity];
+    if (activity?.item !== item || activity.kind !== deploymentObservationKind || artifact.acceptedHash !== artifact.hash) continue;
+    try {
+      const { record } = checkedObservation(state, context, item, artifact.id, deploymentObservationKind, implementers, 'live', 'passed');
+      const { postDeployFor } = record as Partial<TestingDeploymentObservation>;
+      const author = state.assignments[artifact.assignment];
+      if (record.status !== 'passed' || record.observedAt <= 0 || author?.role !== 'verifier' || author.status !== 'finished' ||
+          author.inputs[report.id] !== report.hash || !artifact.inputs.includes(report.id) ||
+          Object.values(state.artifacts).some(other => other.activity === activity.id && other.version > artifact.version) ||
+          postDeployFor?.report !== report.id || postDeployFor.hash !== report.hash || !strings(postDeployFor.cases) ||
+          !postDeployFor.cases.length || new Set(postDeployFor.cases).size !== postDeployFor.cases.length ||
+          !postDeployFor.cases.every(id => pending.has(id) && activity.requirements.includes(pending.get(id)!))) continue;
+      for (const id of postDeployFor.cases) observed.add(id);
+    } catch {
+      // An unavailable supplemental source leaves its cases pending. The pre-release report still needs all its original evidence.
+    }
+  }
+  return observed;
 }
 
 /** Pins Git revision as well as candidate bytes; never fetches or writes Git. */
@@ -119,16 +170,8 @@ function evaluate(state:LoopState,itemId:string,context:Context,phase:'pre-relea
     requireThat(test.status!=='pending' && test.evidence.length+(test.observations?.length??0)>0,`required case ${test.id} was not executed`);
     const observations=test.evidence.map(id=>{const e=state.evidence[id];requireThat(e && same(context.evidence[id],e) && state.assignments[e.assignment]?.item===itemId &&
       state.events.some(event=>event.type==='evidence.record' && same(event.payload.evidence,e)),`case ${test.id} lacks actual runner evidence ${id}`);return e;});
-    const observed=(test.observations??[]).map(id=>{
-      const a=checkedArtifact(state,id,context,'testing-observation',itemId),o=context.testingObservations?.[id] as TestingObservation|undefined;
-      requireThat(o?.schemaVersion===1 && o.item===itemId && same(o.observer,a.author) && (test.status==='failed' || same(a.candidate,context.candidate)) && candidateCorresponds(o.candidate,test.status==='failed'?a.candidate:context.candidate) &&
-        (test.status==='failed' || same(o.revision,context.testingRevision)),'browser/human observation identity or candidate stale');
-      requireThat(['browser','human'].includes(o!.provenance?.kind) && nonempty(o!.provenance.target) && nonempty(o!.provenance.method) && Number.isSafeInteger(o!.observedAt) && o!.observedAt<=context.now,'observed browser provenance missing');
-      requireThat(o!.environment===test.environment && ['passed','failed','blocked'].includes(o!.status),'live and synthetic observations cannot substitute for each other');
-      requireThat(Array.isArray(o!.attachments) && o!.attachments.length>0,'actual immutable observation attachments required');
-      requireThat(implementers.every(w=>w.instance!==o!.observer.instance && w.context!==o!.observer.context),'observation must be independent of implementation');
-      return o!;
-    });
+    const observed = (test.observations ?? []).map(id =>
+      checkedObservation(state, context, itemId, id, 'testing-observation', implementers, test.environment, test.status).record);
     if(test.status==='failed'){
       requireThat(observations.some(e=>e.exitCode!==0) || observed.some(o=>o.status!=='passed'),'failed case needs its actual failed execution');
       requireThat(cases.some(r=>r.retestOf===test.id && r.status==='passed' && (r.category===test.category || r.category==='retest') && r.requirement===test.requirement),'failed check needs an explicit successful retest');continue;
@@ -153,14 +196,20 @@ function evaluate(state:LoopState,itemId:string,context:Context,phase:'pre-relea
       .map(e=>e.execution?.fullLinuxGate && fullLinuxGate(e.executable,e.args,state.policy.workspace,commandEnvironment(state.policy))===e.execution.fullLinuxGate?e.execution.fullLinuxGate:null));
     requireThat(['lint','typecheck','test','build'].every(g=>full.has(g as 'lint'|'typecheck'|'test'|'build')),'all full Linux gates are required: unfiltered lint, TypeScript, test suite and Next build on this candidate');
   }
-  requireThat(phase!=='post-deploy' || pending.length===0,'post-deploy live testing remains pending');
-  return {complete:true,productionComplete:pending.length===0,postDeployPending:pending,pendingRequirements:[...new Set(cases.filter(c=>pending.includes(c.id)).map(c=>c.requirement))],artifact:artifact.id,limitations:[
+  const pendingRequirementsByCase = new Map(cases.filter(test => pending.includes(test.id)).map(test => [test.id, test.requirement]));
+  const productionObserved = deployCasesObserved(state, context, itemId, artifact, pendingRequirementsByCase, implementers);
+  const unresolved = pending.filter(id => !productionObserved.has(id));
+  const pendingRequirements = [...new Set(unresolved.map(id => pendingRequirementsByCase.get(id)!))];
+  const observedProductionRequirements = [...new Set([...productionObserved].map(id => pendingRequirementsByCase.get(id)!))]
+    .filter(requirement => !pendingRequirements.includes(requirement) && !cases.some(test => test.requirement === requirement && test.status === 'passed'));
+  requireThat(phase !== 'post-deploy' || unresolved.length === 0, 'post-deploy live testing remains pending');
+  return {complete:true,productionComplete:unresolved.length===0,postDeployPending:unresolved,pendingRequirements,observedProductionRequirements,artifact:artifact.id,limitations:[
     'Same-user operator policy and worker identities are attested, not cryptographically authenticated.',
     'Recorded commands and independent review cannot prove research quality or browser semantics without inspecting their outputs.',
   ]};
 }
 export function assessTestingPhase(state:LoopState,item:string,context:Context,phase:'pre-release'|'post-deploy'='pre-release'):TestingAssessment {
-  try{return {...evaluate(state,item,context,phase),problems:[]};}catch(error){return {complete:false,productionComplete:false,postDeployPending:[] as string[],pendingRequirements:[],artifact:null,
+  try{return {...evaluate(state,item,context,phase),problems:[]};}catch(error){return {complete:false,productionComplete:false,postDeployPending:[] as string[],pendingRequirements:[],observedProductionRequirements:[],artifact:null,
     problems:[error instanceof Error?error.message:String(error)],limitations:['Missing or legacy testing records are never retroactively fabricated.']};}
 }
 export function assertTestingPhase(state:LoopState,item:string,context:Context,phase:'pre-release'|'post-deploy'='pre-release') {
